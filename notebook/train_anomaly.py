@@ -1,0 +1,193 @@
+"""
+Anomaly detection for neutrino plane-2 data.
+
+Strategy (mirrors ICEBERG train.py):
+  - Train a convolutional autoencoder on background-only patches
+  - Anomaly score = per-sample MSE between input and reconstruction
+  - Signal patches should yield higher scores → detectable as anomaly
+
+Input files (produced by preprocess_plane2.py):
+  neutrino_plane2_sig.h5
+  neutrino_plane2_bg.h5
+"""
+
+import os
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
+
+import numpy as np
+import h5py
+import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow.keras.optimizers import Adam
+from tensorflow.keras.callbacks import (ModelCheckpoint, CSVLogger,
+                                        EarlyStopping, ReduceLROnPlateau)
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import roc_curve, auc
+
+from models_neutrino import FireflyT_v1_64
+
+# ─────────────────────────────────────────────
+# CONFIG
+# ─────────────────────────────────────────────
+BASE_DIR   = "/exp/dune/data/users/sc5303/RAD/data/ubOpen/h5"
+BG_FILE    = f"{BASE_DIR}/neutrino_plane2_bg.h5"
+SIG_FILE   = f"{BASE_DIR}/neutrino_plane2_sig.h5"
+OUTPUT_DIR = f"{BASE_DIR}/anomaly_model"
+
+# Images are already pooled to 64x64 by preprocess_plane2.py (pool_t=4, pool_w=8, thr=700)
+# Max expected pooled ADC value ≈ pool_t * pool_w * 100 = 3200
+NORM = 3200.0
+
+VAL_SPLIT   = 0.15
+TEST_SPLIT  = 0.20
+EPOCHS      = 50
+BATCH_SIZE  = 128
+LR          = 1e-3
+
+os.makedirs(f"{OUTPUT_DIR}", exist_ok=True)
+
+# ─────────────────────────────────────────────
+# GPU check
+# ─────────────────────────────────────────────
+gpus = tf.config.list_physical_devices('GPU')
+print(f"GPUs available: {len(gpus)}")
+strategy = tf.distribute.MirroredStrategy()
+BATCH_SIZE = BATCH_SIZE * strategy.num_replicas_in_sync
+print(f"Effective batch size: {BATCH_SIZE}")
+
+
+# ─────────────────────────────────────────────
+# HELPERS
+# ─────────────────────────────────────────────
+def load_patches(h5_path):
+    """Load 64x64 image patches (already pooled by preprocess_plane2.py)."""
+    with h5py.File(h5_path, "r") as f:
+        imgs = f["image"][:]          # (N, 64, 64) float32
+    return imgs[..., np.newaxis].astype(np.float32)   # (N, 64, 64, 1)
+
+
+
+
+# ─────────────────────────────────────────────
+# LOAD DATA
+# ─────────────────────────────────────────────
+print("\nLoading bg patches...")
+X_bg  = load_patches(BG_FILE)
+print(f"  bg  shape: {X_bg.shape}")
+
+print("Loading sig patches...")
+X_sig = load_patches(SIG_FILE)
+print(f"  sig shape: {X_sig.shape}")
+
+# normalise
+X_bg  = (X_bg  / NORM).astype(np.float32)
+X_sig = (X_sig / NORM).astype(np.float32)
+
+print(f"bg  range:  [{X_bg.min():.4f}, {X_bg.max():.4f}]")
+print(f"sig range:  [{X_sig.min():.4f}, {X_sig.max():.4f}]")
+
+INPUT_SHAPE = X_bg.shape[1:]   # (new_T, new_W, 1)
+
+# ─────────────────────────────────────────────
+# TRAIN / VAL / TEST SPLIT  (bg only for training)
+# ─────────────────────────────────────────────
+X_train, X_test = train_test_split(X_bg, test_size=TEST_SPLIT,  random_state=42)
+X_train, X_val  = train_test_split(X_train, test_size=VAL_SPLIT, random_state=42)
+
+print(f"\nTrain: {X_train.shape[0]}  Val: {X_val.shape[0]}  Test(bg): {X_test.shape[0]}  Sig: {X_sig.shape[0]}")
+
+# ─────────────────────────────────────────────
+# BUILD & TRAIN AUTOENCODER
+# ─────────────────────────────────────────────
+print("\n" + "="*50)
+print("TRAINING AUTOENCODER ON BACKGROUND")
+print("="*50)
+
+with strategy.scope():
+    ae = FireflyT_v1_64(INPUT_SHAPE).get_model()
+    ae.compile(optimizer=Adam(LR), loss="mse")
+
+ae.summary()
+
+callbacks = [
+    ModelCheckpoint(f"{OUTPUT_DIR}/best_model.keras", save_best_only=True, verbose=1),
+    CSVLogger(f"{OUTPUT_DIR}/training.log"),
+    EarlyStopping(patience=10, restore_best_weights=True, verbose=1),
+    ReduceLROnPlateau(patience=3, factor=0.5, verbose=1),
+]
+
+history = ae.fit(
+    X_train, X_train,
+    validation_data=(X_val, X_val),
+    batch_size=BATCH_SIZE,
+    epochs=EPOCHS,
+    callbacks=callbacks,
+    verbose=1,
+)
+
+# ─────────────────────────────────────────────
+# ANOMALY SCORES
+# ─────────────────────────────────────────────
+print("\n" + "="*50)
+print("COMPUTING ANOMALY SCORES")
+print("="*50)
+
+def anomaly_score(model, X, batch_size=256):
+    X_hat = model.predict(X, batch_size=batch_size, verbose=1)
+    return np.mean((X - X_hat) ** 2, axis=(1, 2, 3)).astype(np.float32)
+
+scores_bg_test = anomaly_score(ae, X_test)
+scores_sig     = anomaly_score(ae, X_sig)
+
+np.save(f"{OUTPUT_DIR}/scores_bg_test.npy",  scores_bg_test)
+np.save(f"{OUTPUT_DIR}/scores_sig.npy",      scores_sig)
+ae.save(f"{OUTPUT_DIR}/teacher_model")
+
+print(f"BG  score — mean: {scores_bg_test.mean():.6f}  std: {scores_bg_test.std():.6f}  "
+      f"range [{scores_bg_test.min():.6f}, {scores_bg_test.max():.6f}]")
+print(f"SIG score — mean: {scores_sig.mean():.6f}  std: {scores_sig.std():.6f}  "
+      f"range [{scores_sig.min():.6f}, {scores_sig.max():.6f}]")
+
+# ─────────────────────────────────────────────
+# PLOTS
+# ─────────────────────────────────────────────
+fig, axes = plt.subplots(1, 3, figsize=(16, 5))
+
+# score distributions
+ax = axes[0]
+bins = np.linspace(0, max(scores_bg_test.max(), scores_sig.max()) * 1.05, 80)
+ax.hist(scores_bg_test, bins=bins, alpha=0.6, label=f"bg test (n={len(scores_bg_test)})", density=True)
+ax.hist(scores_sig,     bins=bins, alpha=0.6, label=f"sig      (n={len(scores_sig)})",     density=True)
+ax.set_xlabel("Reconstruction MSE")
+ax.set_ylabel("Density")
+ax.set_title("Anomaly score distributions")
+ax.legend()
+
+# ROC curve
+labels = np.concatenate([np.zeros(len(scores_bg_test)), np.ones(len(scores_sig))])
+scores = np.concatenate([scores_bg_test, scores_sig])
+fpr, tpr, _ = roc_curve(labels, scores)
+roc_auc = auc(fpr, tpr)
+
+ax = axes[1]
+ax.plot(fpr, tpr, label=f"AUC = {roc_auc:.3f}")
+ax.plot([0, 1], [0, 1], "k--")
+ax.set_xlabel("False Positive Rate (bg mis-tagged)")
+ax.set_ylabel("True Positive Rate (sig efficiency)")
+ax.set_title("ROC curve")
+ax.legend()
+
+# training loss
+ax = axes[2]
+ax.plot(history.history["loss"],     label="train")
+ax.plot(history.history["val_loss"], label="val")
+ax.set_xlabel("Epoch")
+ax.set_title("Training loss (MSE)")
+ax.legend()
+
+plt.tight_layout()
+plt.savefig(f"{OUTPUT_DIR}/anomaly_results.png", dpi=150)
+print(f"\nPlots saved to {OUTPUT_DIR}/anomaly_results.png")
+print(f"ROC AUC: {roc_auc:.4f}")
+print("\nAll done!")
