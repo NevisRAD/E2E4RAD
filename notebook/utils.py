@@ -6,6 +6,9 @@ import h5py
 from pathlib import Path
 from glob import glob
 from matplotlib.patches import Rectangle
+import concurrent.futures
+import tempfile
+from collections import defaultdict
 
 def pool_pad_noise_inflate(img, pool_size, pool_type, target_size=None, noise_type=None, noise_level=0, inflate_factor=1):
     x = tf.convert_to_tensor(img, dtype=tf.float32)
@@ -165,7 +168,7 @@ def plot_jetimage(x, y, n_examples, threshold=0, normalized=False, figname=None)
 
 
 
-BASE_DIR = "/exp/dune/data/users/sc5303/RAD/data/ubOpen/h5"
+BASE_DIR = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
 PAT_INCL = f"{BASE_DIR}/bnb_WithWire_*.h5"
 PAT_NUE = f"{BASE_DIR}/nue_WithWire_*.h5"
 
@@ -207,6 +210,7 @@ def downsample_time_sum(img_WT, factor=TIME_DS, apply_nb_clip=True):
 def create_plane_out(path, plane, t_bins=T_DS, w_bins=None, compression="gzip", overwrite=False):
     if w_bins is None: w_bins = W_PER_PLANE[plane]
     p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
     if p.exists():
         if overwrite: p.unlink()
         else:
@@ -232,6 +236,7 @@ def create_plane_out(path, plane, t_bins=T_DS, w_bins=None, compression="gzip", 
         g.create_dataset("source_file", shape=(0,), maxshape=(None,), chunks=(1024,), dtype=h5py.string_dtype(encoding="utf-8"), compression=compression)
 
 def append_plane_record(path, img_TW, sigmask_TW, bkgmask_TW, eid, evt_idx, src_file):
+    """Single-record append — kept for backward compat. Prefer _flush_plane_buf for bulk writes."""
     with h5py.File(path, "a") as g:
         n = g["image"].shape[0]
         for k, arr in (("image", img_TW.astype(np.float32)),
@@ -245,6 +250,29 @@ def append_plane_record(path, img_TW, sigmask_TW, bkgmask_TW, eid, evt_idx, src_
             g[name].resize((n+1,) + g[name].shape[1:])
             g[name][n] = val
 
+
+def _flush_plane_buf(buf, path):
+    """Batch-write buffered plane records with a single HDF5 open/close."""
+    if not buf["image"]:
+        return
+    m = len(buf["image"])
+    imgs  = np.stack(buf["image"]).astype(np.float32)
+    sigs  = np.stack(buf["sigmask"]).astype(np.uint8)
+    bkgs  = np.stack(buf["bkgmask"]).astype(np.uint8)
+    eids  = np.stack(buf["event_id"])
+    eidxs = np.array(buf["event_idx_in_file"], dtype=np.int64)
+    srcs  = np.array(buf["source_file"], dtype=object)
+    with h5py.File(path, "a") as g:
+        n = g["image"].shape[0]
+        for k, arr in (("image", imgs), ("sigmask", sigs), ("bkgmask", bkgs)):
+            g[k].resize((n + m,) + g[k].shape[1:])
+            g[k][n:n + m] = arr
+        for k, arr in (("event_id", eids), ("event_idx_in_file", eidxs), ("source_file", srcs)):
+            g[k].resize((n + m,) + g[k].shape[1:])
+            g[k][n:n + m] = arr
+    for key in buf:
+        buf[key].clear()
+
 def dedupe_edep_max_energyfraction(hit_id_e, ef_e, g4_e):
     idx = np.argsort(-ef_e, kind="mergesort")
     hi = hit_id_e[idx]
@@ -255,26 +283,44 @@ def dedupe_edep_max_energyfraction(hit_id_e, ef_e, g4_e):
 def build_label_notebook_exact(plane_wire, h_wire, h_time, h_rms, h_g4, T_raw=T_RAW, time_ds=TIME_DS, nrms=NRMS):
     W = len(plane_wire)
     lab_full = np.zeros((W, T_raw), dtype=np.int8)
-    wire_to_row = {int(w): i for i, w in enumerate(plane_wire)}
-    x = np.fromiter((wire_to_row[int(w)] for w in h_wire), dtype=np.int64, count=h_wire.size)
-    t0 = np.floor(h_time - nrms*h_rms).astype(np.int64)
-    t1 = np.ceil (h_time + nrms*h_rms).astype(np.int64)
-    t0 = np.clip(t0, 0, T_raw-1)
-    t1 = np.clip(t1, 0, T_raw-1)
-    # neutrino first (+1)
-    for xi, lo, hi, is_nu in zip(x, t0, t1, (h_g4 >= 0)):
-        if is_nu: lab_full[int(xi), int(lo):int(hi)+1] = 1
-    # cosmic (−1) overrides
-    for xi, lo, hi, is_cos in zip(x, t0, t1, (h_g4 < 0)):
-        if is_cos: lab_full[int(xi), int(lo):int(hi)+1] = -1
+    if h_wire.size > 0:
+        wire_to_row = {int(w): i for i, w in enumerate(plane_wire)}
+        x  = np.array([wire_to_row[int(w)] for w in h_wire], dtype=np.int64)
+        t0 = np.clip(np.floor(h_time - nrms*h_rms).astype(np.int64), 0, T_raw-1)
+        t1 = np.clip(np.ceil (h_time + nrms*h_rms).astype(np.int64), 0, T_raw-1)
+
+        # Vectorised interval stamping via difference arrays + cumsum.
+        # neutrino hits (+1) first, then cosmic hits (−1) override.
+        for mask, value in ((h_g4 >= 0, np.int8(1)), (h_g4 < 0, np.int8(-1))):
+            if not mask.any():
+                continue
+            xm, t0m, t1m = x[mask], t0[mask], t1[mask]
+            diff = np.zeros((W, T_raw + 1), dtype=np.int16)
+            np.add.at(diff, (xm, t0m),      1)
+            np.add.at(diff, (xm, t1m + 1), -1)   # t1m+1 <= T_raw (within bounds)
+            active = np.cumsum(diff[:, :-1], axis=1) > 0
+            lab_full[active] = value
+
     trim = T_raw % time_ds
-    if trim: lab_full = lab_full[:, :-trim]
+    if trim:
+        lab_full = lab_full[:, :-trim]
     lab_ds_WT = lab_full.reshape(W, -1, time_ds).sum(axis=2)
-    lab_ds_WT = np.sign(lab_ds_WT).astype(np.int8)
-    return lab_ds_WT.T  # shape (T_ds, W)
+    return np.sign(lab_ds_WT).astype(np.int8).T  # shape (T_ds, W)
+
+_PLANE_BUF_FLUSH = 64   # flush to disk every N kept events per plane
+
 
 def process_raw_file_wirewise(raw_path, out_paths, sig_hit_threshold=SIG_HIT_THRESHOLD, nrms=NRMS, store_all=False):
     print(f"\n>> Processing: {raw_path}")
+
+    # Per-plane in-memory buffers — flush every _PLANE_BUF_FLUSH events instead of per-event.
+    bufs = {p: dict(image=[], sigmask=[], bkgmask=[], event_id=[], event_idx_in_file=[], source_file=[])
+            for p in out_paths}
+
+    def _flush(p, force=False):
+        buf = bufs[p]
+        if buf["image"] and (force or len(buf["image"]) >= _PLANE_BUF_FLUSH):
+            _flush_plane_buf(buf, out_paths[p])
 
     with h5py.File(raw_path, "r") as f:
         w_starts, w_counts, w_eids, _ = build_table_index_by_changes(f, "wire_table")
@@ -319,11 +365,14 @@ def process_raw_file_wirewise(raw_path, out_paths, sig_hit_threshold=SIG_HIT_THR
                 if not np.any(m_rows):
                     if store_all:
                         Wp = W_PER_PLANE[p]
-                        img_TW = np.zeros((T_DS, Wp), dtype=np.float32)
-                        sigmask_TW = np.zeros((T_DS, Wp), dtype=np.uint8)
-                        bkgmask_TW = np.zeros((T_DS, Wp), dtype=np.uint8)
-                        append_plane_record(out_paths[p], img_TW, sigmask_TW, bkgmask_TW, eid=eid, evt_idx=evt_idx, src_file=raw_path)
+                        bufs[p]["image"].append(np.zeros((T_DS, Wp), dtype=np.float32))
+                        bufs[p]["sigmask"].append(np.zeros((T_DS, Wp), dtype=np.uint8))
+                        bufs[p]["bkgmask"].append(np.zeros((T_DS, Wp), dtype=np.uint8))
+                        bufs[p]["event_id"].append(np.asarray(eid, dtype=np.int32))
+                        bufs[p]["event_idx_in_file"].append(np.int64(evt_idx))
+                        bufs[p]["source_file"].append(str(raw_path))
                         kept[p] += 1
+                        _flush(p)
                     continue
 
                 plane_adc = adc[m_rows]
@@ -361,35 +410,110 @@ def process_raw_file_wirewise(raw_path, out_paths, sig_hit_threshold=SIG_HIT_THR
                 sigmask_TW = (label_TW > 0).astype(np.uint8)
                 bkgmask_TW = (label_TW < 0).astype(np.uint8)
 
-                append_plane_record(out_paths[p], img_TW, sigmask_TW, bkgmask_TW, eid=eid, evt_idx=evt_idx, src_file=raw_path)
+                bufs[p]["image"].append(img_TW.astype(np.float32))
+                bufs[p]["sigmask"].append(sigmask_TW)
+                bufs[p]["bkgmask"].append(bkgmask_TW)
+                bufs[p]["event_id"].append(np.asarray(eid, dtype=np.int32))
+                bufs[p]["event_idx_in_file"].append(np.int64(evt_idx))
+                bufs[p]["source_file"].append(str(raw_path))
                 kept[p] += 1
+                _flush(p)
+
+        # Final flush — drain any remaining buffered records
+        for p in out_paths:
+            _flush(p, force=True)
 
         print(f"Kept per plane: {kept}")
     return True
 
-def run_batch(which="both", overwrite_outputs=OVERWRITE_OUTPUTS, store_all=False, sig_hit_threshold=SIG_HIT_THRESHOLD):
-    if which in ("inclusive", "both"):
-        for p in OUTS_INCL:
-            create_plane_out(OUTS_INCL[p], plane=p, overwrite=overwrite_outputs)
-    if which in ("nue", "both"):
-        for p in OUTS_NUE:
-            create_plane_out(OUTS_NUE[p], plane=p, overwrite=overwrite_outputs)
+# ── module-level helpers required for multiprocessing pickling ──────────────
+
+def _process_raw_file_worker(args):
+    """Top-level worker: process one raw file into its own temporary output."""
+    raw_path, tmp_out_paths, sig_hit_threshold, nrms, store_all = args
+    process_raw_file_wirewise(raw_path, tmp_out_paths,
+                               sig_hit_threshold=sig_hit_threshold,
+                               nrms=nrms, store_all=store_all)
+    return raw_path
+
+
+def _merge_plane_files(src_paths, dst_path):
+    """Append all src_paths sequentially into dst_path (same schema)."""
+    keys = ("image", "sigmask", "bkgmask", "event_id", "event_idx_in_file", "source_file")
+    with h5py.File(dst_path, "a") as fout:
+        for src in src_paths:
+            with h5py.File(src, "r") as fin:
+                n_src = fin["image"].shape[0]
+                if n_src == 0:
+                    continue
+                n_dst = fout["image"].shape[0]
+                for k in keys:
+                    data = fin[k][:]
+                    fout[k].resize((n_dst + n_src,) + fout[k].shape[1:])
+                    fout[k][n_dst:n_dst + n_src] = data
+
+
+def run_batch(which="both", overwrite_outputs=OVERWRITE_OUTPUTS, store_all=False,
+              sig_hit_threshold=SIG_HIT_THRESHOLD, nrms=NRMS, num_workers=4):
+    """Extract plane images from raw HDF5 files.
+
+    Parameters
+    ----------
+    num_workers : int
+        Number of parallel worker processes. Set to 1 to disable parallelism.
+    """
+    final_outs_incl = OUTS_INCL if which in ("inclusive", "both") else {}
+    final_outs_nue  = OUTS_NUE  if which in ("nue",       "both") else {}
+
+    # Create (empty) final output files up front
+    for p, path in final_outs_incl.items():
+        create_plane_out(path, plane=p, overwrite=overwrite_outputs)
+    for p, path in final_outs_nue.items():
+        create_plane_out(path, plane=p, overwrite=overwrite_outputs)
 
     incl_files = sorted(glob(PAT_INCL)) if which in ("inclusive", "both") else []
-    nue_files = sorted(glob(PAT_NUE)) if which in ("nue", "both") else []
+    nue_files  = sorted(glob(PAT_NUE))  if which in ("nue",       "both") else []
     print(f"there are {len(incl_files)} inclusive files and {len(nue_files)} nue files (which='{which}').")
 
-    for raw_path in incl_files:
-        process_raw_file_wirewise(raw_path, OUTS_INCL, sig_hit_threshold=sig_hit_threshold, nrms=NRMS, store_all=store_all)
+    all_tasks = []   # (raw_path, tmp_out_paths, sig_hit_threshold, nrms, store_all)
+    merge_map = defaultdict(list)   # final_path -> [tmp_path, ...]
 
-    for raw_path in nue_files:
-        process_raw_file_wirewise(raw_path, OUTS_NUE, sig_hit_threshold=sig_hit_threshold, nrms=NRMS, store_all=store_all)
+    with tempfile.TemporaryDirectory(prefix="run_batch_") as tmpdir:
+        # Build per-file temp output paths
+        for raw_path, final_outs in (
+            [(r, final_outs_incl) for r in incl_files] +
+            [(r, final_outs_nue)  for r in nue_files]
+        ):
+            stem = Path(raw_path).stem
+            tmp_paths = {}
+            for p, final_p in final_outs.items():
+                tmp_p = f"{tmpdir}/{stem}_plane{p}.h5"
+                create_plane_out(tmp_p, plane=p, overwrite=True)
+                tmp_paths[p] = tmp_p
+                merge_map[final_p].append(tmp_p)
+            all_tasks.append((raw_path, tmp_paths, sig_hit_threshold, nrms, store_all))
+
+        if all_tasks:
+            n_workers = min(num_workers, len(all_tasks))
+            if n_workers > 1:
+                print(f"Processing {len(all_tasks)} files with {n_workers} parallel workers…")
+                with concurrent.futures.ProcessPoolExecutor(max_workers=n_workers) as pool:
+                    for done in pool.map(_process_raw_file_worker, all_tasks):
+                        print(f"  finished {done}")
+            else:
+                for task in all_tasks:
+                    _process_raw_file_worker(task)
+
+        # Merge per-file temp outputs into final files
+        print("Merging results into final output files…")
+        for final_path, tmp_list in merge_map.items():
+            _merge_plane_files(tmp_list, final_path)
 
     print("\nall done")
     if which in ("inclusive", "both"):
-        print("inclusive outputs:", OUTS_INCL)
+        print("inclusive outputs:", final_outs_incl)
     if which in ("nue", "both"):
-        print("nue outputs      :", OUTS_NUE)
+        print("nue outputs      :", final_outs_nue)
 
 
 
@@ -526,22 +650,21 @@ def write_slim_plane_ge_threshold(in_plane_file,
             print(f"nothing to keep, wrote empty file to {out_plane_file}")
         return
 
-    with h5py.File(in_plane_file, "r") as fin:
+    keys = ("image", "sigmask", "bkgmask", "event_id", "event_idx_in_file", "source_file")
+    # Keep both files open for the entire copy — avoids repeated open/close per batch.
+    with h5py.File(in_plane_file, "r") as fin, h5py.File(out_plane_file, "a") as fout:
         Nsrc = fin["image"].shape[0]
         if not np.all((0 <= keep_idx) & (keep_idx < Nsrc)):
             raise IndexError("keep_idx out of range.")
 
         for s in range(0, keep_idx.size, copy_batch):
             idx = keep_idx[s:s + copy_batch]
-            batch = dict(
-                image = fin["image"][idx],
-                sigmask = fin["sigmask"][idx],
-                bkgmask = fin["bkgmask"][idx],
-                event_id = fin["event_id"][idx],
-                event_idx_in_file = fin["event_idx_in_file"][idx],
-                source_file = fin["source_file"][idx],
-            )
-            _append_batch(out_plane_file, batch)
+            n = fout["image"].shape[0]
+            m = len(idx)
+            for k in keys:
+                data = fin[k][idx]
+                fout[k].resize((n + m,) + fout[k].shape[1:])
+                fout[k][n:n + m] = data
 
             if verbose and ((s // copy_batch) % 50 == 0 or s + copy_batch >= keep_idx.size):
                 print(f"  copied {min(s + copy_batch, keep_idx.size)}/{keep_idx.size}")
@@ -728,6 +851,7 @@ def write_patches_from_slim_file(
     num_bkg=5,
     prefer_zero_signal_bkg=True,
     copy_batch=128,
+    read_batch=64,
     overwrite=True,
     verbose=True,
     rng_seed=123,
@@ -819,98 +943,117 @@ def write_patches_from_slim_file(
             g.create_dataset("total_sigpix_evt", shape=(0,), maxshape=(None,), chunks=(1024,), dtype="int32", compression="gzip")
             g.create_dataset("capture_fraction", shape=(0,), maxshape=(None,), chunks=(1024,), dtype="float32", compression="gzip")
 
-    def append_patch_batch(out_path, batch):
-        with h5py.File(out_path, "a") as g:
-            n = g["image"].shape[0]
-            m = batch["image"].shape[0]
-            for k in ("image","sigmask","bkgmask"):
-                g[k].resize((n+m,)+g[k].shape[1:])
-                g[k][n:n+m] = batch[k]
-            for k in ("event_id","event_idx_in_file","source_file", "win_origin", "sigpix_in_win", "total_sigpix_evt", "capture_fraction"):
-                g[k].resize((n+m,)+g[k].shape[1:])
-                g[k][n:n+m] = batch[k]
-
     if verbose:
         print(f"\n>> patching {in_plane_file}\n  sig -> {out_sig_file}\n  bkg -> {out_bkg_file}")
 
-    with h5py.File(in_plane_file, "r") as fin:
-        N = fin["image"].shape[0]
-        plane = int(fin.attrs["plane"])
-        time_ds = int(fin.attrs["time_downsample"])
+    # Read attrs, then create output files, then reopen all three together so
+    # sig/bkg handles stay open for the entire loop (no repeated open/close).
+    with h5py.File(in_plane_file, "r") as _f:
+        N       = _f["image"].shape[0]
+        plane   = int(_f.attrs["plane"])
+        time_ds = int(_f.attrs["time_downsample"])
 
-        create_patch_file(out_sig_file, plane, time_ds, win_t, win_w)
-        create_patch_file(out_bkg_file, plane, time_ds, win_t, win_w)
+    create_patch_file(out_sig_file, plane, time_ds, win_t, win_w)
+    create_patch_file(out_bkg_file, plane, time_ds, win_t, win_w)
 
-        sig_buf = {k: [] for k in ("image","sigmask","bkgmask","event_id","event_idx_in_file",
-                                   "source_file","win_origin","sigpix_in_win","total_sigpix_evt","capture_fraction")}
-        bkg_buf = {k: [] for k in ("image","sigmask","bkgmask","event_id","event_idx_in_file",
-                                   "source_file","win_origin","sigpix_in_win","total_sigpix_evt","capture_fraction")}
+    _buf_keys = ("image","sigmask","bkgmask","event_id","event_idx_in_file",
+                 "source_file","win_origin","sigpix_in_win","total_sigpix_evt","capture_fraction")
+    _img_keys  = ("image","sigmask","bkgmask")
+    _meta_keys = ("event_id","event_idx_in_file","source_file","win_origin",
+                  "sigpix_in_win","total_sigpix_evt","capture_fraction")
 
-        def flush(force=False):
-            if sig_buf["image"] and (force or len(sig_buf["image"]) >= copy_batch):
-                batch = {k: (np.asarray(v, dtype=object) if k=="source_file" else np.asarray(v)) for k,v in sig_buf.items()}
-                append_patch_batch(out_sig_file, batch)
-                for k in sig_buf:
-                    sig_buf[k].clear()
-            if bkg_buf["image"] and (force or len(bkg_buf["image"]) >= copy_batch):
-                batch = {k: (np.asarray(v, dtype=object) if k=="source_file" else np.asarray(v)) for k,v in bkg_buf.items()}
-                append_patch_batch(out_bkg_file, batch)
-                for k in bkg_buf:
-                    bkg_buf[k].clear()
+    def flush_buf(buf, fh, force=False):
+        if not buf["image"] or (not force and len(buf["image"]) < copy_batch):
+            return
+        m = len(buf["image"])
+        n = fh["image"].shape[0]
+        batch = {k: (np.asarray(v, dtype=object) if k == "source_file" else np.asarray(v))
+                 for k, v in buf.items()}
+        for k in _img_keys:
+            fh[k].resize((n + m,) + fh[k].shape[1:])
+            fh[k][n:n + m] = batch[k]
+        for k in _meta_keys:
+            fh[k].resize((n + m,) + fh[k].shape[1:])
+            fh[k][n:n + m] = batch[k]
+        for key in buf:
+            buf[key].clear()
 
-        for idx in range(N):
-            img = fin["image"][idx]
-            sigm = fin["sigmask"][idx]
-            bkgm = fin["bkgmask"][idx]
-            eid = tuple(fin["event_id"][idx])
-            src = fin["source_file"][idx]
-            if isinstance(src, (bytes, bytearray)):
-                src = src.decode("utf-8","ignore")
-            evt_i = int(fin["event_idx_in_file"][idx])
+    with h5py.File(in_plane_file, "r") as fin, \
+         h5py.File(out_sig_file,  "a") as fsig, \
+         h5py.File(out_bkg_file,  "a") as fbkg:
 
-            T, W = img.shape
-            t0, w0, sig_in_win = find_best_signal_window(sigm, win_t, win_w)
-            sig_rect = (t0, w0, win_t, win_w)
-            sat_sig = integral_image(sigm)
+        sig_buf = {k: [] for k in _buf_keys}
+        bkg_buf = {k: [] for k in _buf_keys}
 
-            # signal crop
-            sig_img = img [t0:t0+win_t, w0:w0+win_w]
-            sig_sigm = sigm[t0:t0+win_t, w0:w0+win_w]
-            sig_bkgm = bkgm[t0:t0+win_t, w0:w0+win_w]
-            total_sig = int(sigm.sum())
-            cap_frac = float(sig_in_win)/max(1,total_sig)
+        # Read input in batches of read_batch events to amortise HDF5 overhead.
+        for s in range(0, N, read_batch):
+            e = min(N, s + read_batch)
+            b_imgs  = fin["image"][s:e]
+            b_sigms = fin["sigmask"][s:e]
+            b_bkgms = fin["bkgmask"][s:e]
+            b_eids  = fin["event_id"][s:e]
+            b_evtis = fin["event_idx_in_file"][s:e]
+            b_srcs  = fin["source_file"][s:e]
 
-            sig_buf["image"].append(sig_img.astype(np.float32))
-            sig_buf["sigmask"].append(sig_sigm.astype(np.uint8))
-            sig_buf["bkgmask"].append(sig_bkgm.astype(np.uint8))
-            sig_buf["event_id"].append(np.asarray(eid, dtype=np.int32))
-            sig_buf["event_idx_in_file"].append(np.int64(evt_i))
-            sig_buf["source_file"].append(str(src))
-            sig_buf["win_origin"].append(np.asarray([t0, w0], dtype=np.int32))
-            sig_buf["sigpix_in_win"].append(np.int32(sig_in_win))
-            sig_buf["total_sigpix_evt"].append(np.int32(total_sig))
-            sig_buf["capture_fraction"].append(np.float32(cap_frac))
+            for i in range(e - s):
+                idx  = s + i
+                img  = b_imgs[i]
+                sigm = b_sigms[i]
+                bkgm = b_bkgms[i]
+                eid  = tuple(b_eids[i])
+                src  = b_srcs[i]
+                if isinstance(src, (bytes, bytearray)):
+                    src = src.decode("utf-8", "ignore")
+                evt_i = int(b_evtis[i])
 
-            # background crop
-            for (tb, wb, c) in sample_background_windows(sat_sig, T, W, win_t, win_w, sig_rect, K=num_bkg, zero_sig_only=prefer_zero_signal_bkg):
-                bkg_img = img [tb:tb+win_t, wb:wb+win_w]
-                bkg_sigm = sigm[tb:tb+win_t, wb:wb+win_w]
-                bkg_bkgm = bkgm[tb:tb+win_t, wb:wb+win_w]
-                bkg_buf["image"].append(bkg_img.astype(np.float32))
-                bkg_buf["sigmask"].append(bkg_sigm.astype(np.uint8))
-                bkg_buf["bkgmask"].append(bkg_bkgm.astype(np.uint8))
-                bkg_buf["event_id"].append(np.asarray(eid, dtype=np.int32))
-                bkg_buf["event_idx_in_file"].append(np.int64(evt_i))
-                bkg_buf["source_file"].append(str(src))
-                bkg_buf["win_origin"].append(np.asarray([tb, wb], dtype=np.int32))
-                bkg_buf["sigpix_in_win"].append(np.int32(int(bkg_sigm.sum())))
-                bkg_buf["total_sigpix_evt"].append(np.int32(total_sig))
-                bkg_buf["capture_fraction"].append(np.float32(float(bkg_sigm.sum())/max(1,total_sig)))
+                T, W = img.shape
+                t0, w0, sig_in_win = find_best_signal_window(sigm, win_t, win_w)
+                sig_rect = (t0, w0, win_t, win_w)
+                sat_sig  = integral_image(sigm)
 
-            flush(force=False)
-            if verbose and ((idx+1) % 200 == 0 or idx+1 == N):
-                print(f"  processed {idx+1}/{N}")
-        flush(force=True)
+                # signal crop
+                sig_img  = img [t0:t0+win_t, w0:w0+win_w]
+                sig_sigm = sigm[t0:t0+win_t, w0:w0+win_w]
+                sig_bkgm = bkgm[t0:t0+win_t, w0:w0+win_w]
+                total_sig = int(sigm.sum())
+                cap_frac  = float(sig_in_win) / max(1, total_sig)
+
+                sig_buf["image"].append(sig_img.astype(np.float32))
+                sig_buf["sigmask"].append(sig_sigm.astype(np.uint8))
+                sig_buf["bkgmask"].append(sig_bkgm.astype(np.uint8))
+                sig_buf["event_id"].append(np.asarray(eid, dtype=np.int32))
+                sig_buf["event_idx_in_file"].append(np.int64(evt_i))
+                sig_buf["source_file"].append(str(src))
+                sig_buf["win_origin"].append(np.asarray([t0, w0], dtype=np.int32))
+                sig_buf["sigpix_in_win"].append(np.int32(sig_in_win))
+                sig_buf["total_sigpix_evt"].append(np.int32(total_sig))
+                sig_buf["capture_fraction"].append(np.float32(cap_frac))
+
+                # background crops
+                for (tb, wb, c) in sample_background_windows(sat_sig, T, W, win_t, win_w, sig_rect,
+                                                              K=num_bkg, zero_sig_only=prefer_zero_signal_bkg):
+                    bkg_img  = img [tb:tb+win_t, wb:wb+win_w]
+                    bkg_sigm = sigm[tb:tb+win_t, wb:wb+win_w]
+                    bkg_bkgm = bkgm[tb:tb+win_t, wb:wb+win_w]
+                    bkg_buf["image"].append(bkg_img.astype(np.float32))
+                    bkg_buf["sigmask"].append(bkg_sigm.astype(np.uint8))
+                    bkg_buf["bkgmask"].append(bkg_bkgm.astype(np.uint8))
+                    bkg_buf["event_id"].append(np.asarray(eid, dtype=np.int32))
+                    bkg_buf["event_idx_in_file"].append(np.int64(evt_i))
+                    bkg_buf["source_file"].append(str(src))
+                    bkg_buf["win_origin"].append(np.asarray([tb, wb], dtype=np.int32))
+                    bkg_buf["sigpix_in_win"].append(np.int32(int(bkg_sigm.sum())))
+                    bkg_buf["total_sigpix_evt"].append(np.int32(total_sig))
+                    bkg_buf["capture_fraction"].append(np.float32(float(bkg_sigm.sum()) / max(1, total_sig)))
+
+                flush_buf(sig_buf, fsig)
+                flush_buf(bkg_buf, fbkg)
+                if verbose and ((idx+1) % 200 == 0 or idx+1 == N):
+                    print(f"  processed {idx+1}/{N}")
+
+        flush_buf(sig_buf, fsig, force=True)
+        flush_buf(bkg_buf, fbkg, force=True)
+
     if verbose:
         print("done!\n")
 

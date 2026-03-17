@@ -41,7 +41,7 @@ from qkeras import QActivation, QConv2D, QDense, quantized_bits
 from QDenseBatchnorm import QDenseBatchnorm
 
 
-class FireflyT_v1_64:
+class FireflyT_ubV2_64:
     """
     Teacher autoencoder for 64x64 input.
     Adapted from FireflyT_v1 in LArTPC_RAD/models.py — hardcoded 240x256 Reshape
@@ -84,10 +84,10 @@ class FireflyT_v1_64:
         outputs = Conv2D(1, (3, 3), activation="relu", strides=1,
                          padding="same", name="teacher_outputs")(x)     # → 64x64x1
 
-        return Model(inputs, outputs, name="FireflyT-v1-64")
+        return Model(inputs, outputs, name="FireflyT-ubV2-64")
 
 
-class FireflyV1_64:
+class Firefly_uBV2_64:
     """
     Student scorer for 64x64 input.
     Adapted from FireflyV1 in LArTPC_RAD/models.py — input changed from (64, 32, 1)
@@ -137,4 +137,4 @@ class FireflyV1_64:
         )(x)
         outputs = Activation("relu", name="outputs")(outputs)
 
-        return Model(inputs, outputs, name="FireflyV1-64")
+        return Model(inputs, outputs, name="Firefly_uBV2-64")
