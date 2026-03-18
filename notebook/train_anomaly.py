@@ -25,19 +25,15 @@ from tensorflow.keras.callbacks import (ModelCheckpoint, CSVLogger,
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import roc_curve, auc
 
-from models_neutrino import FireflyT_v1_64
+from models_neutrino import FireflyT_ubV2_64
 
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-BASE_DIR   = "/exp/dune/data/users/sc5303/RAD/data/ubOpen/h5"
+BASE_DIR   = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
 BG_FILE    = f"{BASE_DIR}/neutrino_plane2_bg.h5"
 SIG_FILE   = f"{BASE_DIR}/neutrino_plane2_sig.h5"
 OUTPUT_DIR = f"{BASE_DIR}/anomaly_model"
-
-# Images are already pooled to 64x64 by preprocess_plane2.py (pool_t=4, pool_w=8, thr=700)
-# Max expected pooled ADC value ≈ pool_t * pool_w * 100 = 3200
-NORM = 3200.0
 
 VAL_SPLIT   = 0.15
 TEST_SPLIT  = 0.20
@@ -64,7 +60,7 @@ def load_patches(h5_path):
     """Load 64x64 image patches (already pooled by preprocess_plane2.py)."""
     with h5py.File(h5_path, "r") as f:
         imgs = f["image"][:]          # (N, 64, 64) float32
-    return imgs[..., np.newaxis].astype(np.float32)   # (N, 64, 64, 1)
+    return imgs[..., np.newaxis].astype(np.float32)   # (N, 64, 64, 1)  raw ADC
 
 
 
@@ -80,13 +76,6 @@ print("Loading sig patches...")
 X_sig = load_patches(SIG_FILE)
 print(f"  sig shape: {X_sig.shape}")
 
-# normalise
-X_bg  = (X_bg  / NORM).astype(np.float32)
-X_sig = (X_sig / NORM).astype(np.float32)
-
-print(f"bg  range:  [{X_bg.min():.4f}, {X_bg.max():.4f}]")
-print(f"sig range:  [{X_sig.min():.4f}, {X_sig.max():.4f}]")
-
 INPUT_SHAPE = X_bg.shape[1:]   # (new_T, new_W, 1)
 
 # ─────────────────────────────────────────────
@@ -94,6 +83,19 @@ INPUT_SHAPE = X_bg.shape[1:]   # (new_T, new_W, 1)
 # ─────────────────────────────────────────────
 X_train, X_test = train_test_split(X_bg, test_size=TEST_SPLIT,  random_state=42)
 X_train, X_val  = train_test_split(X_train, test_size=VAL_SPLIT, random_state=42)
+del X_bg
+
+# MIN-MAX NORMALISE using training stats only (mirrors ICEBERG train_v2.py)
+data_min = float(X_train.min())
+data_max = float(X_train.max())
+X_train = ((X_train - data_min) / (data_max - data_min)).astype(np.float32)
+X_val   = ((X_val   - data_min) / (data_max - data_min)).astype(np.float32)
+X_test  = ((X_test  - data_min) / (data_max - data_min)).astype(np.float32)
+X_sig   = ((X_sig   - data_min) / (data_max - data_min)).astype(np.float32)
+
+np.save(f"{OUTPUT_DIR}/norm_params.npy", np.array([data_min, data_max]))
+print(f"Normalization params saved (data_min={data_min:.6f}, data_max={data_max:.6f})")
+print(f"Normalized range: [{X_train.min():.4f}, {X_train.max():.4f}]")
 
 print(f"\nTrain: {X_train.shape[0]}  Val: {X_val.shape[0]}  Test(bg): {X_test.shape[0]}  Sig: {X_sig.shape[0]}")
 
@@ -105,7 +107,7 @@ print("TRAINING AUTOENCODER ON BACKGROUND")
 print("="*50)
 
 with strategy.scope():
-    ae = FireflyT_v1_64(INPUT_SHAPE).get_model()
+    ae = FireflyT_ubV2_64(INPUT_SHAPE).get_model()
     ae.compile(optimizer=Adam(LR), loss="mse")
 
 ae.summary()

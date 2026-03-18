@@ -34,18 +34,17 @@ from sklearn.metrics import roc_curve, auc
 
 from qkeras import QActivation, QConv2D, QDense, quantized_bits
 from QDenseBatchnorm import QDenseBatchnorm
-from models_neutrino import FireflyV1_64
+from models_neutrino import Firefly_uBV2_64
 
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-BASE_DIR     = "/exp/dune/data/users/sc5303/RAD/data/ubOpen/h5"
+BASE_DIR     = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
 BG_FILE      = f"{BASE_DIR}/neutrino_plane2_bg.h5"
 SIG_FILE     = f"{BASE_DIR}/neutrino_plane2_sig.h5"
 TEACHER_PATH = f"{BASE_DIR}/anomaly_model/teacher_model"
 OUTPUT_DIR   = f"{BASE_DIR}/anomaly_model/student"
 
-NORM               = 3200.0   # same normalisation used during teacher training
 BATCH_SIZE_TEACHER = 512
 BATCH_SIZE_PER_GPU = 256
 TRAIN_RATIO        = 0.80
@@ -54,9 +53,27 @@ TEST_RATIO         = 1.0 - TRAIN_RATIO - VAL_RATIO
 EPOCHS             = 100
 LR                 = 1e-3
 
+# Scale MSE before log1p to avoid quantisation underflow.
+# Raw teacher MSE in normalised [0,1] space is O(1e-4); log1p(1e-4) ≈ 1e-4 ≈ 0
+# → all targets collapse to 0, student predicts 0, correlation = 0.
+# Y_SCALE=1e4 maps [1e-5, 5e-4] → [0.1, 5]; log1p → [0.095, 1.79].
+# Matches ICEBERG_RAD/notebooks/train_student_v3.py.
+Y_SCALE = 1e4
+
 INPUT_SHAPE = (64, 64, 1)
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+# ─────────────────────────────────────────────
+# LOAD NORMALIZATION PARAMS FROM TEACHER RUN
+# ─────────────────────────────────────────────
+_anomaly_dir = os.path.dirname(TEACHER_PATH)
+norm_params = np.load(f"{_anomaly_dir}/norm_params.npy")
+data_min, data_max = float(norm_params[0]), float(norm_params[1])
+print(f"Loaded norm params: data_min={data_min:.6f}, data_max={data_max:.6f}")
+
+def normalize(X_raw):
+    return ((X_raw - data_min) / (data_max - data_min)).astype(np.float32)
 
 # ─────────────────────────────────────────────
 # GPU / STRATEGY
@@ -85,7 +102,7 @@ custom_objects = {
 print("\nLoading teacher and building student...")
 with strategy.scope():
     teacher = tf.keras.models.load_model(TEACHER_PATH, custom_objects=custom_objects)
-    student = FireflyV1_64(INPUT_SHAPE).get_model()
+    student = Firefly_uBV2_64(INPUT_SHAPE).get_model()
     student.compile(optimizer=Adam(LR, clipnorm=1.0), loss="mse")
 
 student.summary()
@@ -100,7 +117,7 @@ callbacks = [
         save_best_only=True,
         verbose=1,
     ),
-    CSVLogger(f"{OUTPUT_DIR}/training.log", append=True),
+    CSVLogger(f"{OUTPUT_DIR}/training.log"),
     ReduceLROnPlateau(patience=5, factor=0.5, min_lr=1e-6, verbose=1),
     EarlyStopping(
         monitor="val_loss",
@@ -116,18 +133,20 @@ callbacks = [
 # HELPERS
 # ─────────────────────────────────────────────
 def load_patches(h5_path):
-    """Load 64x64 patches (already pooled) and normalise."""
+    """Load 64x64 patches (already pooled), raw ADC values."""
     with h5py.File(h5_path, "r") as f:
         imgs = f["image"][:]   # (N, 64, 64) float32
-    X = (imgs / NORM)[..., np.newaxis].astype(np.float32)  # (N, 64, 64, 1)
-    return X
+    return imgs[..., np.newaxis].astype(np.float32)  # (N, 64, 64, 1)
 
 
 def teacher_scores(model, X, batch_size=BATCH_SIZE_TEACHER):
-    """Compute log1p(per-sample MSE) — the distillation target."""
+    """Compute log1p(per-sample MSE × Y_SCALE) — the distillation target."""
     X_hat = model.predict(X, batch_size=batch_size, verbose=0)
     mse = np.mean((X - X_hat) ** 2, axis=(1, 2, 3)).astype(np.float32)
-    return np.log1p(mse)
+    print(f"  Raw MSE range: [{mse.min():.2e}, {mse.max():.2e}]  mean={mse.mean():.2e}")
+    scores = np.log1p(mse * Y_SCALE).astype(np.float32)
+    print(f"  Log-score range: [{scores.min():.4f}, {scores.max():.4f}]  zero_frac={( scores==0).mean():.4f}")
+    return scores
 
 
 # ─────────────────────────────────────────────
@@ -146,6 +165,12 @@ print(f"  sig shape: {X_sig.shape}")
 # ─────────────────────────────────────────────
 print("\nCreating fixed test set from bg data...")
 X_trainval, X_test = train_test_split(X_bg, test_size=TEST_RATIO, random_state=42)
+del X_bg
+
+# MIN-MAX NORMALISE with params from teacher run (mirrors ICEBERG train_student_v3.py)
+X_trainval = normalize(X_trainval)
+X_test     = normalize(X_test)
+X_sig      = normalize(X_sig)
 
 print(f"Computing teacher scores on test set ({X_test.shape[0]} samples)...")
 y_test = teacher_scores(teacher, X_test)
@@ -158,7 +183,6 @@ y_sig = teacher_scores(teacher, X_sig)
 np.save(f"{OUTPUT_DIR}/y_sig.npy", y_sig)
 print(f"Sig  score range: [{y_sig.min():.4f}, {y_sig.max():.4f}]")
 
-del X_bg
 gc.collect()
 
 # ─────────────────────────────────────────────
@@ -216,9 +240,9 @@ y_pred_sig  = student.predict(X_sig,  verbose=0).flatten()
 corr_log = np.corrcoef(y_test, y_pred_test)[0, 1]
 print(f"Pearson R (log-space):  {corr_log:.4f}")
 
-# MSE-space
-y_test_mse = np.expm1(y_test)
-y_pred_mse = np.expm1(y_pred_test)
+# MSE-space (undo log1p and Y_SCALE to recover raw MSE)
+y_test_mse = np.expm1(y_test)   / Y_SCALE
+y_pred_mse = np.expm1(y_pred_test) / Y_SCALE
 corr_mse   = np.corrcoef(y_test_mse, y_pred_mse)[0, 1]
 print(f"Pearson R (MSE-space):  {corr_mse:.4f}")
 
@@ -244,7 +268,7 @@ ax = axes[0]
 ax.scatter(y_test, y_pred_test, alpha=0.3, s=5)
 lims = [min(y_test.min(), y_pred_test.min()), max(y_test.max(), y_pred_test.max())]
 ax.plot(lims, lims, "r--", label="y=x")
-ax.set_xlabel("log1p(teacher MSE)")
+ax.set_xlabel("log1p(teacher MSE × Y_SCALE)")
 ax.set_ylabel("student prediction")
 ax.set_title(f"Log-space  R={corr_log:.3f}")
 ax.legend()
@@ -254,8 +278,8 @@ ax = axes[1]
 ax.scatter(y_test_mse, y_pred_mse, alpha=0.3, s=5)
 lims2 = [min(y_test_mse.min(), y_pred_mse.min()), max(y_test_mse.max(), y_pred_mse.max())]
 ax.plot(lims2, lims2, "r--", label="y=x")
-ax.set_xlabel("teacher MSE (expm1)")
-ax.set_ylabel("student prediction (expm1)")
+ax.set_xlabel("teacher MSE (expm1 / Y_SCALE)")
+ax.set_ylabel("student prediction (expm1 / Y_SCALE)")
 ax.set_title(f"MSE-space  R={corr_mse:.3f}")
 ax.legend()
 
