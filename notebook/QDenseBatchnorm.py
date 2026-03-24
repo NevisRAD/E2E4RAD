@@ -111,9 +111,7 @@ class QDenseBatchnorm(QDense):
       beta_regularizer=beta_regularizer,
       gamma_regularizer=gamma_regularizer,
       beta_constraint=beta_constraint, gamma_constraint=gamma_constraint,
-      renorm=renorm, renorm_clipping=renorm_clipping,
-      renorm_momentum=renorm_momentum, fused=fused, trainable=trainable,
-      virtual_batch_size=virtual_batch_size, adjustment=adjustment
+      trainable=trainable
       )
 
     self.ema_freeze_delay = ema_freeze_delay

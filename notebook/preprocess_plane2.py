@@ -1,18 +1,18 @@
 """
-Preprocessing pipeline for neutrino data — plane 2 only, threshold=0.
+Preprocessing pipeline for neutrino data — plane 2 only, threshold=0, THR_POOL=50.
 
 Steps:
-  1. utils.run_batch() — extract plane-2 images from raw HDF5 files
+  1. utils.run_batch("both") — extract plane-2 images from BNB + NUE files in parallel
   2. write_slim_plane_ge_threshold(..., threshold=0) — keep all events
   3. write_patches_from_slim_file() — extract sig / bkg patch windows
-  4. Merge inclusive + nue patches into final files, pooling images to 64x64:
-       neutrino_plane2_sig.h5   (image: 64x64 float32, masks: 64x64 uint8)
-       neutrino_plane2_bg.h5
+  4. Build final 64x64 files:
+       neutrino_plane2_bg.h5       — INCL_BKG + NUE_BKG merged  (training)
+       neutrino_plane2_sig_bnb.h5  — INCL_SIG                   (evaluation: BNB νμ)
+       neutrino_plane2_sig_nue.h5  — NUE_SIG                    (evaluation: pure νe)
 
 Pooling: sum-pool image (pool_t=4, pool_w=8) → 256/4 x 512/8 = 64x64
          max-pool sigmask / bkgmask to same size
-         zero ADC bins below THR_POOL (=0) after pooling
-         (MicroBooNE data is already zero-suppressed; no pedestal cut needed)
+         zero ADC bins below THR_POOL (=50) after pooling
 """
 
 import sys
@@ -46,20 +46,15 @@ INCL_BKG   = f"{BASE_DIR}/data_inclusive_plane2_slim_{THRESHOLD}_patches_bkg_t{W
 NUE_SIG    = f"{BASE_DIR}/data_nue_plane2_slim_{THRESHOLD}_patches_sig_t{WIN_T}w{WIN_W}.h5"
 NUE_BKG    = f"{BASE_DIR}/data_nue_plane2_slim_{THRESHOLD}_patches_bkg_t{WIN_T}w{WIN_W}.h5"
 
-OUT_SIG    = f"{BASE_DIR}/neutrino_plane2_sig.h5"
-OUT_BG     = f"{BASE_DIR}/neutrino_plane2_bg.h5"
+# Final output files
+OUT_BG      = f"{BASE_DIR}/neutrino_plane2_bg.h5"       # INCL_BKG + NUE_BKG  (training)
+OUT_SIG_BNB = f"{BASE_DIR}/neutrino_plane2_sig_bnb.h5"  # INCL_SIG             (eval)
+OUT_SIG_NUE = f"{BASE_DIR}/neutrino_plane2_sig_nue.h5"  # NUE_SIG              (eval)
 
-# Pooling to 64x64 (student / FPGA target)
-POOL_T    = 4    # 256 / 4 = 64
-POOL_W    = 8    # 512 / 8 = 64
-THR_POOL  = 0    # MicroBooNE data is already zero-suppressed; no pedestal cut needed
-
-# Pooling to 128x128 (Option-B teacher — 4x finer resolution)
-POOL_T_128  = 2  # 256 / 2 = 128
-POOL_W_128  = 4  # 512 / 4 = 128
-OUT_SIG_128 = f"{BASE_DIR}/neutrino_plane2_sig_128.h5"
-OUT_BG_128  = f"{BASE_DIR}/neutrino_plane2_bg_128.h5"
-
+# Pooling to 64x64
+POOL_T   = 4   # 256 / 4 = 64
+POOL_W   = 8   # 512 / 8 = 64
+THR_POOL = 50  # zero pooled bins < 50 ADC
 
 META_DATASETS = ["event_id", "event_idx_in_file", "source_file",
                  "win_origin", "sigpix_in_win", "total_sigpix_evt", "capture_fraction"]
@@ -82,8 +77,8 @@ def pool_masks(masks, pool_t=POOL_T, pool_w=POOL_W):
     return masks.reshape(N, new_T, pool_t, new_W, pool_w).max(axis=(2, 4)).astype(np.uint8)
 
 
-def merge_patch_files(source_paths, out_path, pool_t=POOL_T, pool_w=POOL_W):
-    """Concatenate patch HDF5 files into one, pooling images/masks to (win_t//pool_t, win_w//pool_w)."""
+def merge_patch_files(source_paths, out_path):
+    """Concatenate patch HDF5 files into one, pooling images/masks to 64x64."""
     out_p = Path(out_path)
     if out_p.exists():
         out_p.unlink()
@@ -94,21 +89,14 @@ def merge_patch_files(source_paths, out_path, pool_t=POOL_T, pool_w=POOL_W):
         win_t   = ref.attrs["win_t"]
         win_w   = ref.attrs["win_w"]
 
-    out_t = win_t // pool_t
-    out_w = win_w // pool_w
+    out_t = win_t // POOL_T
+    out_w = win_w // POOL_W
 
     with h5py.File(out_path, "w") as fout:
-        fout.attrs["plane"]          = plane
-        fout.attrs["time_downsample"] = time_ds
-        fout.attrs["win_t"]          = win_t
-        fout.attrs["win_w"]          = win_w
-        fout.attrs["pool_t"]         = pool_t
-        fout.attrs["pool_w"]         = pool_w
-        fout.attrs["pool_thr"]       = THR_POOL
-        fout.attrs["img_h"]          = out_t
-        fout.attrs["img_w"]          = out_w
-
-        # image / mask datasets at pooled size
+        fout.attrs.update(dict(plane=plane, time_downsample=time_ds,
+                               win_t=win_t, win_w=win_w,
+                               pool_t=POOL_T, pool_w=POOL_W,
+                               pool_thr=THR_POOL, img_h=out_t, img_w=out_w))
         for ds, dtype, shape in [
             ("image",   np.float32, (out_t, out_w)),
             ("sigmask", np.uint8,   (out_t, out_w)),
@@ -117,20 +105,18 @@ def merge_patch_files(source_paths, out_path, pool_t=POOL_T, pool_w=POOL_W):
             fout.create_dataset(ds, shape=(0, *shape), maxshape=(None, *shape),
                                 dtype=dtype, compression="gzip", chunks=(256, *shape))
 
-        # metadata datasets: infer shape/dtype from first source
         with h5py.File(source_paths[0], "r") as f0:
             for ds in META_DATASETS:
                 if ds not in f0:
                     continue
                 src = f0[ds]
-                shape0 = (0,) + src.shape[1:]
+                shape0   = (0,) + src.shape[1:]
                 maxshape = (None,) + src.shape[1:]
-                chunks = (min(1024, max(1, src.chunks[0])),) + src.shape[1:] if src.chunks else None
+                chunks   = (min(1024, max(1, src.chunks[0])),) + src.shape[1:] if src.chunks else None
                 fout.create_dataset(ds, shape=shape0, maxshape=maxshape,
                                     dtype=src.dtype, compression="gzip", chunks=chunks)
 
-        CHUNK = 512   # patches per read — keeps peak RAM under ~1 GB
-
+        CHUNK = 4096
         total = 0
         for path in source_paths:
             with h5py.File(path, "r") as fin:
@@ -143,9 +129,9 @@ def merge_patch_files(source_paths, out_path, pool_t=POOL_T, pool_w=POOL_W):
                     sl = slice(start, min(start + CHUNK, n))
                     chunk_n = sl.stop - sl.start
 
-                    imgs = pool_images(fin["image"][sl], pool_t=pool_t, pool_w=pool_w)
-                    sigm = pool_masks(fin["sigmask"][sl], pool_t=pool_t, pool_w=pool_w)
-                    bkgm = pool_masks(fin["bkgmask"][sl], pool_t=pool_t, pool_w=pool_w)
+                    imgs = pool_images(fin["image"][sl])
+                    sigm = pool_masks(fin["sigmask"][sl])
+                    bkgm = pool_masks(fin["bkgmask"][sl])
 
                     cur = fout["image"].shape[0]
                     for ds, data in [("image", imgs), ("sigmask", sigm), ("bkgmask", bkgm)]:
@@ -167,13 +153,17 @@ def merge_patch_files(source_paths, out_path, pool_t=POOL_T, pool_w=POOL_W):
 
 
 if __name__ == "__main__":
+    import multiprocessing as _mp
+    N_WORKERS = min(8, _mp.cpu_count())
+
     # ─────────────────────────────────────────────
-    # STEP 1 — extract raw images (plane 2 only)
+    # STEP 1 — extract raw images from BNB + NUE in parallel
     # ─────────────────────────────────────────────
     print("="*60)
-    print("STEP 1: Extracting raw images (plane 2)")
+    print(f"STEP 1: Extracting raw images (both, {N_WORKERS} workers)")
     print("="*60)
-    utils.run_batch(which="both", overwrite_outputs=True, store_all=True)
+    utils.run_batch(which="both", store_all=True,
+                    overwrite_outputs=True, num_workers=N_WORKERS)
 
     # ─────────────────────────────────────────────
     # STEP 2 — slim (threshold=0 keeps all events)
@@ -191,46 +181,34 @@ if __name__ == "__main__":
     print("STEP 3: Extracting patches")
     print("="*60)
     write_patches_from_slim_file(INCL_SLIM, out_sig_file=INCL_SIG, out_bkg_file=INCL_BKG,
-                                 win_t=WIN_T, win_w=WIN_W, num_bkg=NUM_BKG, overwrite=True, verbose=True)
+                                 win_t=WIN_T, win_w=WIN_W, num_bkg=NUM_BKG,
+                                 read_batch=256, overwrite=True, verbose=True)
     write_patches_from_slim_file(NUE_SLIM,  out_sig_file=NUE_SIG,  out_bkg_file=NUE_BKG,
-                                 win_t=WIN_T, win_w=WIN_W, num_bkg=NUM_BKG, overwrite=True, verbose=True)
+                                 win_t=WIN_T, win_w=WIN_W, num_bkg=NUM_BKG,
+                                 read_batch=256, overwrite=True, verbose=True)
 
     # ─────────────────────────────────────────────
-    # STEP 4 — merge into final sig / bg files
+    # STEP 4 — build final 64x64 files
+    #   bg:      INCL_BKG + NUE_BKG  (training — normal detector activity)
+    #   sig_bnb: INCL_SIG             (eval — BNB νμ)
+    #   sig_nue: NUE_SIG              (eval — pure νe)
     # ─────────────────────────────────────────────
     print("\n" + "="*60)
-    print("STEP 4: Merging into final sig / bg files")
+    print("STEP 4: Building final 64x64 output files")
     print("="*60)
 
-    print("\nBuilding sig file:")
-    n_sig = merge_patch_files([INCL_SIG, NUE_SIG], OUT_SIG)
+    print("\nBackground (INCL_BKG + NUE_BKG) → training:")
+    n_bg = merge_patch_files([INCL_BKG, NUE_BKG], OUT_BG)
 
-    print("\nBuilding bg file:")
-    n_bg  = merge_patch_files([INCL_BKG, NUE_BKG], OUT_BG)
+    print("\nSignal BNB (INCL_SIG) → evaluation:")
+    n_sig_bnb = merge_patch_files([INCL_SIG], OUT_SIG_BNB)
 
-    print("\n" + "="*60)
-    print("Done! (64x64)")
-    print(f"  sig: {OUT_SIG}  ({n_sig} patches)")
-    print(f"  bg:  {OUT_BG}  ({n_bg} patches)")
-    print("="*60)
-
-    # ─────────────────────────────────────────────
-    # STEP 5 — 128x128 files for Option-B teacher
-    # ─────────────────────────────────────────────
-    print("\n" + "="*60)
-    print("STEP 5: Building 128x128 files (Option-B teacher)")
-    print("="*60)
-
-    print("\nBuilding sig file (128x128):")
-    n_sig_128 = merge_patch_files([INCL_SIG, NUE_SIG], OUT_SIG_128,
-                                  pool_t=POOL_T_128, pool_w=POOL_W_128)
-
-    print("\nBuilding bg file (128x128):")
-    n_bg_128  = merge_patch_files([INCL_BKG, NUE_BKG], OUT_BG_128,
-                                  pool_t=POOL_T_128, pool_w=POOL_W_128)
+    print("\nSignal NUE (NUE_SIG) → evaluation:")
+    n_sig_nue = merge_patch_files([NUE_SIG], OUT_SIG_NUE)
 
     print("\n" + "="*60)
-    print("Done! (128x128)")
-    print(f"  sig: {OUT_SIG_128}  ({n_sig_128} patches)")
-    print(f"  bg:  {OUT_BG_128}  ({n_bg_128} patches)")
+    print("Done!")
+    print(f"  bg:      {OUT_BG}       ({n_bg} patches)  [training]")
+    print(f"  sig_bnb: {OUT_SIG_BNB}  ({n_sig_bnb} patches)  [eval]")
+    print(f"  sig_nue: {OUT_SIG_NUE}  ({n_sig_nue} patches)  [eval]")
     print("="*60)

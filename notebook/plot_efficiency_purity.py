@@ -36,14 +36,14 @@ from sklearn.metrics import precision_recall_curve, auc
 # ─────────────────────────────────────────────
 BASE_DIR       = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
 DEFAULT_CSV    = f"{BASE_DIR}/anomaly_model/rad_scores/scores.csv"
-DEFAULT_OUTPUT = f"{BASE_DIR}/anomaly_model/rad_scores/efficiency_purity_models.png"
+DEFAULT_OUTPUT = f"{BASE_DIR}/anomaly_model/rad_scores/efficiency_purity"
 
 # Friendly display names for the auto-detected columns in scores.csv
 COLUMN_LABELS = {
-    'raw_adc_sum':   'Raw ADC sum',
-    'norm_adc_sum':  'Normalized ADC sum',
-    'teacher_score': 'FireflyT (teacher MSE)',
-    'student_score': 'Firefly_uBV2_64 (student)',
+    'raw_adc_sum':      'Raw ADC sum',
+    'norm_adc_sum':     'Normalized ADC sum',
+    'teacher_score':    'FireflyT (teacher MSE)',
+    'student_score':    'Firefly_uBV2_64 (student)',
     'student_hls_score': 'Firefly_uBV2_64 HLS',
 }
 
@@ -71,7 +71,8 @@ def efficiency_purity_curve(scores_bg, scores_sig):
     return recall, precision, area   # (efficiency, purity, auc)
 
 
-def plot_curves(df, score_cols, legend_labels, output_path, title, df2=None, title2=None):
+def plot_curves(df, score_cols, legend_labels, output_path, title,
+               sig_label=1, df2=None, title2=None):
     fig, ax = plt.subplots(figsize=(8, 6))
 
     prop_cycle = plt.rcParams['axes.prop_cycle'].by_key()['color']
@@ -82,8 +83,8 @@ def plot_curves(df, score_cols, legend_labels, output_path, title, df2=None, tit
 
     for frame, linestyle, frame_label in datasets:
         df_bg  = frame[frame['label'] == 0]
-        df_sig = frame[frame['label'] == 1]
-        print(f"\n[{frame_label}]  background: {len(df_bg):,}  |  signal: {len(df_sig):,}")
+        df_sig = frame[frame['label'] == sig_label]
+        print(f"\n[{frame_label}]  background: {len(df_bg):,}  |  signal (label={sig_label}): {len(df_sig):,}")
 
         for i, (col, label) in enumerate(zip(score_cols, legend_labels)):
             eff, pur, area = efficiency_purity_curve(
@@ -121,10 +122,12 @@ def main():
     )
     parser.add_argument('--csv',    default=DEFAULT_CSV,    help='Path to scores CSV (must have "label" column)')
     parser.add_argument('--csv2',   default=None,           help='Optional second CSV for a combined two-panel plot')
-    parser.add_argument('--output', default=DEFAULT_OUTPUT, help='Output PNG path')
+    parser.add_argument('--output', default=DEFAULT_OUTPUT,
+                        help='Output path prefix (suffix _bnb.png / _nue.png appended automatically, '
+                             'or full path if it ends with .png)')
     parser.add_argument('--cols',   nargs='+', default=None, help='Score columns to plot (default: all except entry/label)')
     parser.add_argument('--labels', nargs='+', default=None, help='Legend labels for each curve (default: friendly column names)')
-    parser.add_argument('--title',  default='Efficiency vs Purity', help='Plot title (panel 1)')
+    parser.add_argument('--title',  default='Efficiency vs Purity', help='Base plot title')
     parser.add_argument('--title2', default=None,           help='Title for panel 2 (only used with --csv2)')
     args = parser.parse_args()
 
@@ -158,8 +161,27 @@ def main():
 
     title2 = args.title2 or (args.title + " (2)" if df2 is not None else None)
 
+    # Derive output paths: if user gave a .png path use it as-is for BNB and
+    # insert _nue before the extension for NUE; otherwise treat as prefix.
+    out = args.output
+    if out.endswith('.png'):
+        out_bnb = out.replace('.png', '_bnb.png')
+        out_nue = out.replace('.png', '_nue.png')
+    else:
+        out_bnb = out + '_bnb.png'
+        out_nue = out + '_nue.png'
+
     print(f"Curves ({len(score_cols)}): {list(zip(score_cols, legend_labels))}")
-    plot_curves(df, score_cols, legend_labels, args.output, args.title, df2=df2, title2=title2)
+
+    print("\n=== BNB signal (label=1) ===")
+    plot_curves(df, score_cols, legend_labels, out_bnb,
+                f"{args.title} — BNB (νμ CC)",
+                sig_label=1, df2=df2, title2=title2)
+
+    print("\n=== NUE signal (label=2) ===")
+    plot_curves(df, score_cols, legend_labels, out_nue,
+                f"{args.title} — NUE (νe)",
+                sig_label=2, df2=df2, title2=title2)
 
     print("Done!")
 

@@ -200,11 +200,6 @@ def downsample_time_sum(img_WT, factor=TIME_DS, apply_nb_clip=True):
     trim = img_WT.shape[1] % factor
     if trim: img_WT = img_WT[:, :-trim]
     out = img_WT.reshape(img_WT.shape[0], -1, factor).sum(axis=2)
-    if apply_nb_clip:
-        adccutoff = 10 * factor / 6
-        adcsaturation = 100 * factor / 6
-        out = np.where(out < adccutoff, 0.0, out)
-        out = np.minimum(out, adcsaturation)
     return out
 
 def create_plane_out(path, plane, t_bins=T_DS, w_bins=None, compression="gzip", overwrite=False):
