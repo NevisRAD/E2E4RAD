@@ -29,8 +29,8 @@ from sklearn.metrics import precision_recall_curve, auc
 # DEFAULTS
 # ─────────────────────────────────────────────
 BASE_DIR       = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
-DEFAULT_CSV    = f"{BASE_DIR}/anomaly_model/student_oe/rad_scores/scores.csv"
-DEFAULT_OUTPUT = f"{BASE_DIR}/anomaly_model/student_oe/rad_scores/efficiency_purity"
+DEFAULT_CSV    = f"{BASE_DIR}/anomaly_model/student_qkeras/rad_scores/scores.csv"
+DEFAULT_OUTPUT = f"{BASE_DIR}/anomaly_model/student_qkeras/rad_scores/efficiency_purity"
 
 COLUMN_LABELS = {
     "raw_adc_sum":   "Raw ADC sum",

@@ -32,7 +32,7 @@ import pandas as pd
 import tensorflow as tf
 from sklearn.model_selection import train_test_split
 
-from models_neutrino import FireflyT_ubV2_64_tight, Firefly_uBV2_64_stud
+from models_neutrino import FireflyT_ubV2_64_tight, Firefly_uBV2_64
 
 # ─────────────────────────────────────────────
 # CONFIG
@@ -41,7 +41,7 @@ BASE_DIR      = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
 BG_FILE       = f"{BASE_DIR}/ubOpen/neutrino_plane2_bg.h5"
 SIG_BNB_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_bnb.h5"
 SIG_NUE_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_nue.h5"
-MODEL_DIR     = f"{BASE_DIR}/anomaly_model/student_oe"
+MODEL_DIR     = f"{BASE_DIR}/anomaly_model/student_qkeras"
 SCORES_DIR    = f"{MODEL_DIR}/rad_scores"
 
 TEST_SPLIT    = 0.20   # must match train_student_oe.py
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 print("  Teacher loaded.")
 
 print("Loading student (Firefly_uBV2_64_stud, OE)...")
-student = Firefly_uBV2_64_stud(INPUT_SHAPE).get_model()
+student = Firefly_uBV2_64(INPUT_SHAPE).get_model()
 student.compile(optimizer="adam", loss="mae")
 with tempfile.TemporaryDirectory() as tmpdir:
     with zipfile.ZipFile(f"{MODEL_DIR}/student_model.keras", "r") as z:
