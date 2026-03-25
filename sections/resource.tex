@@ -1,0 +1,7 @@
+\section{Resource Utilization and Latency}
+\label{sec:resource}
+For each stage, we report the resource utilization and latency to run inference on the test dataset, made out of XX cosmic interactions. Note that these numbers should not serve as a direct comparison, as these were run on different machines with different hardware specifications. Also note that overhead in each inference could also factor in a major role.
+
+For GPU, utilized a 20 GB VRAM node on a NVIDIA A100 GPU. The CPU used to run the HLS-Student is an Intel Xeon Gold 6226 running at 2.70 GHz. The FPGA is an Alveo U250 with the \texttt{xilinx\_u250\_gen3x16\_xdma\_shell\_4\_1} shell running at 500 MHz. While the CPU and FPGA have multiple cores/computing units (CUs), all values reported will be from a single unit only. For CPU and FPGA specifically, the latency could be lowered further by loading the same instance of the same network onto different units, making parallazition possible.
+
+Table~\ref{} shows the size of the and table~\ref{} shows the hardware utilization report from the HLS synthesis. Table~\ref{} shows the per-input latencies of the different models.

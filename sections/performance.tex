@@ -1,0 +1,19 @@
+\section{Performance}
+\label{sec:performance}
+The performance is measured in terms of efficiency and purity as a function of anomaly score with electron neutrino interactions as target signal. Efficiency is the amount of electron neutrino interactions out of all electron neutrino interactions. Purity is the amount of electron neutrino interactions out of all interactions passing the selection. As a single metric value, the area under the efficiency-purity curve (AUC) is also given in Figure~\ref{fig:performanceNue}. Five different categories are given. Raw ADC, normalized ADC, Teacher, python-Student, and FPGA-deployed HLS-Student.
+
+As a comparison, the efficiency-purity curve is also shown with BNB neutrino interaction as target signal in Figur~\ref{fig:performanceBNB}. Note that the network is performing significantly worse than for electron neutrinos. This is expected as the cosmic interaction dataset, which the model was trained on will be similar to the BNB neutrino interaction dataset, sharing majority of muons.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{example-image-a}
+    \caption{Efficiency-Purity plot targeting electron neutrino interaction selection.}
+    \label{fig:performanceNue}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{example-image-a}
+    \caption{Efficiency-Purity plot targeting BNB neutrino interaction selection.}
+    \label{fig:performanceBNB}
+\end{figure}

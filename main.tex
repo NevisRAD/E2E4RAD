@@ -1,0 +1,65 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage{jinstpub} % for details on the use of the package, please see the JINST-author-manual
+\usepackage{lineno}
+\usepackage{subcaption}
+\usepackage{hyperref}
+\usepackage{multirow}
+
+\linenumbers
+
+% Note to self for consistent language
+% image, network, Student, Teacher, anomaly score, Knowledge Distillation (KD)
+
+\title{An End-to-End Framework for Real-Time Anomaly Detection in Charge Based Neutrino Detectors}
+
+\author[a,*]{S.~Chung,}
+\author[a]{J.~Cleeve,}
+\author[a]{A.~Malige,}
+\author[a]{G.~Karagiorgi,}
+\author[b]{L.~Gerlach,}
+\author[b]{A.~A.~Pol,}
+\author[b]{I.~Ojalvo}
+\affiliation[a]{Columbia University,
+New York, NY, 10027, USA}
+\affiliation[b]{Princeton University,
+Princeton, NJ, 08544, USA}
+
+% E-mail addresses: only for the corresponding author
+\emailAdd{seokju.chung@columbia.edu}
+
+\abstract{An end-to-end real-time anomaly detection framework for charge based neutrino detectors is presented, targeting application in future experiments as the Deep Underground Neutrino Experiment. This framework utilizes a large autoencoder for anomaly detection; the autoencoder is distilled and converted using hls4ml for deployment on field-programmable gate arrays. When trained on real cosmic data, the framework is able to distinguish simulated charged-current electron neutrino interactions. Hardware resource consumption and latency is reported for the different steps throughout this framework. Project code is publicly available at \href{placeholder}{GITHUB REPO}.}
+
+\keywords{Neutrino detectors; Trigger algorithms; Trigger concepts and systems (hardware and software)}
+
+% \arxivnumber{2509.21817} % Only if you have one
+
+\begin{document}
+\maketitle
+\flushbottom
+
+\input{sections/introduction}
+
+\input{sections/related_work}
+
+\input{sections/methods}
+
+\input{sections/performance}
+
+\input{sections/resource}
+
+\input{sections/conclusion}
+
+%\appendix
+%\section{Model Architecture}
+
+\acknowledgments
+This work has been supported by the National Science Foundation under OAC-2209917. The authors thank Giuseppe Cerati for valuable help with utilizing the MicroBooNE Open Dataset. %We acknowledge the MicroBooNE Collaboration for making publicly available the data sets \href{https://zenodo.org/records/7262009}{[10.5281/zenodo.7262009]} employed in this work. We also acknowledge prior collaborating activities with the Computer Science Department at Columbia University (PI Luca Carloni).
+
+% \paragraph{Note added.} This is also a good position for notes added
+% after the paper has been written.
+
+% Bibliography
+\bibliographystyle{JHEP}
+\bibliography{biblio.bib}
+
+\end{document}
