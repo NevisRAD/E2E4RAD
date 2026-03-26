@@ -20,6 +20,9 @@ If you want to manually pick samples:
 
 If you want to auto-pick difficult examples (highest nonzero-pixel MSE in a scan):
   python plot_nueccevd_examples.py ... --pick-failure --scan-size 500
+
+If you want a contrast set (good Cosmic + good BNB + failing nue):
+    python plot_nueccevd_examples.py ... --pick-contrast --scan-size 500
 """
 
 import argparse
@@ -66,6 +69,8 @@ def parse_args():
 
     parser.add_argument("--pick-failure", action="store_true",
                         help="Auto-pick highest-MSE sample per class in [0, scan-size)")
+    parser.add_argument("--pick-contrast", action="store_true",
+                        help="Auto-pick lowest-MSE for BG/BNB and highest-MSE for nue")
     parser.add_argument("--scan-size", type=int, default=300,
                         help="Entries to scan per class when --pick-failure is set")
 
@@ -180,6 +185,24 @@ def pick_max_mse_index(h5_path, teacher, data_min, data_max, scan_size):
     return best_idx, best_mse
 
 
+def pick_min_mse_index(h5_path, teacher, data_min, data_max, scan_size):
+    with h5py.File(h5_path, "r") as f:
+        n = int(f["image"].shape[0])
+        end = min(scan_size, n)
+
+    best_idx = 0
+    best_mse = float("inf")
+
+    for idx in range(end):
+        raw, _ = read_raw_image(h5_path, idx)
+        _, _, mse = get_prediction(teacher, raw, data_min, data_max)
+        if mse < best_mse:
+            best_idx = idx
+            best_mse = mse
+
+    return best_idx, best_mse
+
+
 def render_figure(samples, out_path, dpi):
     # rows: class; cols: input, reconstruction, residual, failure overlay
     fig, axes = plt.subplots(3, 4, figsize=(14, 9))
@@ -262,6 +285,9 @@ def main():
     idx_bnb = args.idx_bnb
     idx_nue = args.idx_nue
 
+    if args.pick_failure and args.pick_contrast:
+        raise ValueError("Use only one of --pick-failure or --pick-contrast")
+
     if args.pick_failure:
         print(f"Auto-selecting high-MSE examples using scan-size={args.scan_size}...")
         idx_bg, mse_bg = pick_max_mse_index(args.bg_h5, teacher, data_min, data_max, args.scan_size)
@@ -270,6 +296,15 @@ def main():
         print(f"  Cosmic idx={idx_bg}, MSE={mse_bg:.5f}")
         print(f"  BNB    idx={idx_bnb}, MSE={mse_bnb:.5f}")
         print(f"  nue    idx={idx_nue}, MSE={mse_nue:.5f}")
+
+    if args.pick_contrast:
+        print(f"Auto-selecting contrast examples using scan-size={args.scan_size}...")
+        idx_bg, mse_bg = pick_min_mse_index(args.bg_h5, teacher, data_min, data_max, args.scan_size)
+        idx_bnb, mse_bnb = pick_min_mse_index(args.bnb_h5, teacher, data_min, data_max, args.scan_size)
+        idx_nue, mse_nue = pick_max_mse_index(args.nue_h5, teacher, data_min, data_max, args.scan_size)
+        print(f"  Cosmic idx={idx_bg}, MSE={mse_bg:.5f} (good reconstruction)")
+        print(f"  BNB    idx={idx_bnb}, MSE={mse_bnb:.5f} (good reconstruction)")
+        print(f"  nue    idx={idx_nue}, MSE={mse_nue:.5f} (failure example)")
 
     configs = [
         ("Cosmic (BG)", args.bg_h5, idx_bg),
