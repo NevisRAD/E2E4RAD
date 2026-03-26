@@ -4,4 +4,52 @@ For each stage, we report the resource utilization and latency to run inference 
 
 For GPU, utilized a 20 GB VRAM node on a NVIDIA A100 GPU. The CPU used to run the HLS-Student is an Intel Xeon Gold 6226 running at 2.70 GHz. The FPGA is an Alveo U250 with the \texttt{xilinx\_u250\_gen3x16\_xdma\_shell\_4\_1} shell running at 500 MHz. While the CPU and FPGA have multiple cores/computing units (CUs), all values reported will be from a single unit only. For CPU and FPGA specifically, the latency could be lowered further by loading the same instance of the same network onto different units, making parallazition possible.
 
-Table~\ref{} shows the size of the and table~\ref{} shows the hardware utilization report from the HLS synthesis. Table~\ref{} shows the per-input latencies of the different models.
+Table~\ref{tab:model_sizes} shows the size of the different models and table~\ref{tab:utilization} shows the hardware utilization report from the HLS synthesis. Table~\ref{tab:latencies} shows the per-input latencies of the different models.
+
+\begin{table}[h]
+    \centering
+    \caption{Model sizes for Teacher, python Student, and HLS Student. Weight size is computed as the raw fixed-precision weight storage (float32 for Teacher and python Student; quantized fixed-point for HLS Student).}
+    \label{tab:model_sizes}
+    \begin{tabular}{lrr}
+        \hline
+        Model & Parameters & Weight size [KB] \\
+        \hline
+        Teacher (FireflyT-tight)    & 59{,}375 & 232 \\
+        Python Student (QKeras)     &      897 &   4 \\
+        HLS Student (fixed-point)   &      897 &   2 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Hardware utilization of the HLS Student kernel on the Xilinx Alveo U250 (xcu250-figd2104-2L-e), as reported by Vitis HLS synthesis. SLR utilization is given for a single super logic region.}
+    \label{tab:utilization}
+    \begin{tabular}{lrrrr}
+        \hline
+        Resource & Used & Available (total) & Utilization (\%) & Available (SLR) & Util.\ SLR (\%) \\
+        \hline
+        BRAM\_18K &    51 &  5{,}376 & $<$1 & 1{,}344 &  3 \\
+        DSP       &   522 & 12{,}288 &    4 & 3{,}072 & 16 \\
+        FF        & 26{,}189 & 3{,}456{,}000 & $<$1 & 864{,}000 &  3 \\
+        LUT       & 49{,}625 & 1{,}728{,}000 &    2 & 432{,}000 & 11 \\
+        URAM      &     0 &  1{,}280 &    0 &     320 &  0 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Per-input inference latency for each model and platform. GPU latencies are measured on an NVIDIA A100 (20 GB) as single-sample calls after a warm-up phase. CPU latency uses the hls4ml-generated C-simulation (ap\_fixed software emulation) on a single core of an Intel Xeon Gold 6226 at 2.70 GHz; values are reported as mean $\pm$ standard deviation over 2000 calls. FPGA latency is the pure-compute HLS synthesis estimate (12{,}365 clock cycles at 500 MHz); end-to-end latency including PCIe transfer is measured from \texttt{make run}.}
+    \label{tab:latencies}
+    \begin{tabular}{llr}
+        \hline
+        Model & Platform & Per-input latency [\textmu s] \\
+        \hline
+        Teacher (FireflyT-tight)  & GPU (A100)          & -- \\
+        Python Student (QKeras)   & GPU (A100)          & -- \\
+        HLS Student (C-sim)       & CPU (Xeon Gold 6226)& 1{,}874 $\pm$ 231 \\
+        HLS Student               & FPGA (Alveo U250)   & 24.73 \\
+        \hline
+    \end{tabular}
+\end{table}

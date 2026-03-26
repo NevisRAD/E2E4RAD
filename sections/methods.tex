@@ -19,18 +19,18 @@ The Teacher autoencoder is made out of an encoding part, consisting of four conv
 
 Following the approach in~\cite{pol2023kd}, we apply both outlier exposure and co-learning in the knowledge distillation process. The autoencoder is trained on cosmic interactions. While training, the mean squared error (MSE) between input and output is minimized. This MSE is also given as the output target of the Student. The Student is trained to minimize the difference between Teacher MSE and student output. In co-learning, a combination of MSE and distillation is minimized. For outlier exposure, a small amount of out-of-distribution inputs are injected, and are penalized when being reconstructed well. This stirs the anomaly detection to be better in recognizing outliers compared to no outlier exposure, which doesn't penalize outliers, only rewards good reconstruction of the given dataset.
 
-The majority of cosmic interactions will be muons. The majority of BNB interactions will be coming from muon neutrinos, which result in muons as well. Therefore, the Teacher is trained on cosmic interactions, with the target anomaly being electron neutrino interactions. For training, the cosmic interaction were split into 65\%, 15\%, 20\% of train, val, test, which results in NUMBER input images. The amount of electron neutrino interaction used for outlier exposure is 25\%, resulting in NUMBER input images. The loss curve of the training process, and a correlation scatter plot between Teacher and Student is given in Figure~\ref{fig:lossTrain} and Figure~\ref{fig:correlationScatter} respectively. The Teacher with XX parameters was able to be sized down to YY parameters to the Student.
+The majority of cosmic interactions will be muons. The majority of BNB interactions will be coming from muon neutrinos, which result in muons as well. Therefore, the Teacher is trained on cosmic interactions, with the target anomaly being electron neutrino interactions. For training, the cosmic interaction were split into 65\%, 15\%, 20\% of train, val, test, which results in NUMBER input images. The amount of electron neutrino interaction used for outlier exposure is 25\%, resulting in NUMBER input images. The loss curve of the training process, and a correlation scatter plot between Teacher and Student is given in Figure~\ref{fig:lossTrain} and Figure~\ref{fig:correlationScatter} respectively. The Teacher with 59{,}375 parameters was able to be sized down to 897 parameters for the Student.
 
 \begin{figure}
     \centering
-    \includegraphics[width=\textwidth]{example-image-a}
+    \includegraphics[width=\textwidth]{plots/methods/fig_lossTrain}
     \caption{Loss curve of the co-learning process of Teacher and Student.}
     \label{fig:lossTrain}
 \end{figure}
 
 \begin{figure}
     \centering
-    \includegraphics[width=\textwidth]{example-image-a}
+    \includegraphics[width=\textwidth]{plots/methods/fig_correlationScatter}
     \caption{Correlation scatterplot between the Teacher MSE and Student output.}
     \label{fig:correlationScatter}
 \end{figure}
