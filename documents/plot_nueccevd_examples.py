@@ -39,7 +39,6 @@ import numpy as np
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
-import tensorflow as tf
 
 
 DEFAULT_DATA_DIR = "/nashome/s/sc5303/dune_data/RAD/ubOpenV2/data/ubOpen"
@@ -57,12 +56,12 @@ def parse_args():
     parser.add_argument("--bnb-h5", default=DEFAULT_BNB_H5)
     parser.add_argument("--nue-h5", default=DEFAULT_NUE_H5)
 
-    parser.add_argument("--teacher-keras", required=True,
-                        help="Path to teacher_model.keras")
+    parser.add_argument("--teacher-keras", default=None,
+                        help="Path to teacher_model.keras (unused in input-only plotting mode)")
     parser.add_argument("--norm-params", required=True,
                         help="Path to norm_params.npy (data_min, data_max)")
-    parser.add_argument("--models-neutrino-path", required=True,
-                        help="Directory containing models_neutrino.py")
+    parser.add_argument("--models-neutrino-path", default=None,
+                        help="Directory containing models_neutrino.py (unused in input-only plotting mode)")
 
     parser.add_argument("--idx-bg", type=int, default=0)
     parser.add_argument("--idx-bnb", type=int, default=0)
@@ -135,6 +134,8 @@ def nonzero_mse_np(inp, out):
 
 
 def load_teacher_model(teacher_keras, models_neutrino_path):
+    import tensorflow as tf
+
     if models_neutrino_path not in sys.path:
         sys.path.insert(0, models_neutrino_path)
 
@@ -237,56 +238,23 @@ def pick_percentile_mse_index(h5_path, teacher, data_min, data_max, scan_size, p
 
 
 def render_figure(samples, out_path, dpi):
-    # rows: class; cols: input, reconstruction, residual, failure overlay
-    fig, axes = plt.subplots(3, 4, figsize=(14, 9))
-    col_titles = [
-        "Normalized input",
-        "Teacher reconstruction",
-        "Residual |input - output|",
-        "Failure overlay (residual > 90th pct)",
-    ]
+    # Single-row overview of normalized input examples.
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4))
 
-    for c, title in enumerate(col_titles):
-        axes[0, c].set_title(title, fontsize=10)
-
-    for row, sample in enumerate(samples):
+    for col, sample in enumerate(samples):
         label = sample["label"]
         idx = sample["idx"]
         inp = sample["inp"]
-        out = sample["out"]
-        mse = sample["mse"]
-        residual = np.abs(inp - out)
 
-        vmax_io = max(float(inp.max()), float(out.max()), 1e-6)
-        vmax_res = max(float(residual.max()), 1e-6)
+        vmax = max(float(inp.max()), 1e-6)
+        im = axes[col].imshow(inp, origin="lower", cmap="viridis", vmin=0, vmax=vmax)
+        axes[col].set_title(f"{label} (idx={idx})", fontsize=10)
+        axes[col].set_xticks([])
+        axes[col].set_yticks([])
+        plt.colorbar(im, ax=axes[col], fraction=0.046, pad=0.02)
 
-        im0 = axes[row, 0].imshow(inp, origin="lower", cmap="viridis", vmin=0, vmax=vmax_io)
-        im1 = axes[row, 1].imshow(out, origin="lower", cmap="viridis", vmin=0, vmax=vmax_io)
-        im2 = axes[row, 2].imshow(residual, origin="lower", cmap="inferno", vmin=0, vmax=vmax_res)
-
-        thresh = float(np.percentile(residual, 90.0))
-        fail_mask = residual >= thresh
-        axes[row, 3].imshow(inp, origin="lower", cmap="gray", vmin=0, vmax=vmax_io)
-        ys, xs = np.where(fail_mask)
-        if ys.size:
-            axes[row, 3].scatter(xs, ys, s=4, c="cyan", marker=".", linewidths=0, alpha=0.8)
-
-        axes[row, 0].set_ylabel(f"{label}\nidx={idx}, MSE={mse:.4f}", fontsize=9)
-
-        for col in range(4):
-            axes[row, col].set_xticks([])
-            axes[row, col].set_yticks([])
-
-        plt.colorbar(im0, ax=axes[row, 0], fraction=0.046, pad=0.02)
-        plt.colorbar(im1, ax=axes[row, 1], fraction=0.046, pad=0.02)
-        plt.colorbar(im2, ax=axes[row, 2], fraction=0.046, pad=0.02)
-
-    fig.suptitle(
-        "Input-autoencoder output pairs for cosmic, BNB, and nue samples",
-        fontsize=12,
-        y=0.99,
-    )
-    fig.tight_layout(rect=[0, 0, 1, 0.98])
+    fig.suptitle("Normalized input examples: Cosmic, BNB, and nue", fontsize=12, y=0.99)
+    fig.tight_layout(rect=[0, 0, 1, 0.95])
 
     out_path = os.path.expanduser(out_path)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
@@ -304,67 +272,24 @@ def main():
         list_entries(args.nue_h5, "nue", args.list_max)
         return
 
-    for path in [args.bg_h5, args.bnb_h5, args.nue_h5, args.teacher_keras, args.norm_params]:
+    for path in [args.bg_h5, args.bnb_h5, args.nue_h5, args.norm_params]:
         if not os.path.exists(path):
             raise FileNotFoundError(path)
 
     data_min, data_max = load_norm_params(args.norm_params)
     print(f"Normalization params: data_min={data_min:.6f}, data_max={data_max:.6f}")
 
-    teacher = load_teacher_model(args.teacher_keras, args.models_neutrino_path)
-    print("Teacher model loaded.")
-
     idx_bg = args.idx_bg
     idx_bnb = args.idx_bnb
     idx_nue = args.idx_nue
 
-    if args.pick_failure and args.pick_contrast:
-        raise ValueError("Use only one of --pick-failure or --pick-contrast")
+    if args.pick_failure or args.pick_contrast:
+        raise ValueError("--pick-failure/--pick-contrast are not supported in input-only plotting mode")
 
     if not (0.0 <= args.bg_percentile <= 100.0):
         raise ValueError("--bg-percentile must be in [0, 100]")
     if not (0.0 <= args.bnb_percentile <= 100.0):
         raise ValueError("--bnb-percentile must be in [0, 100]")
-
-    if args.pick_failure:
-        print(f"Auto-selecting high-MSE examples using scan-size={args.scan_size}...")
-        idx_bg, mse_bg = pick_max_mse_index(args.bg_h5, teacher, data_min, data_max, args.scan_size)
-        idx_bnb, mse_bnb = pick_max_mse_index(args.bnb_h5, teacher, data_min, data_max, args.scan_size)
-        idx_nue, mse_nue = pick_max_mse_index(args.nue_h5, teacher, data_min, data_max, args.scan_size)
-        print(f"  Cosmic idx={idx_bg}, MSE={mse_bg:.5f}")
-        print(f"  BNB    idx={idx_bnb}, MSE={mse_bnb:.5f}")
-        print(f"  nue    idx={idx_nue}, MSE={mse_nue:.5f}")
-
-    if args.pick_contrast:
-        print(f"Auto-selecting contrast examples using scan-size={args.scan_size}...")
-        idx_bg, mse_bg, target_bg, kept_bg, total_bg = pick_percentile_mse_index(
-            args.bg_h5,
-            teacher,
-            data_min,
-            data_max,
-            args.scan_size,
-            percentile=args.bg_percentile,
-            min_nonzero=args.min_nonzero,
-        )
-        idx_bnb, mse_bnb, target_bnb, kept_bnb, total_bnb = pick_percentile_mse_index(
-            args.bnb_h5,
-            teacher,
-            data_min,
-            data_max,
-            args.scan_size,
-            percentile=args.bnb_percentile,
-            min_nonzero=args.min_nonzero,
-        )
-        idx_nue, mse_nue = pick_max_mse_index(args.nue_h5, teacher, data_min, data_max, args.scan_size)
-        print(
-            f"  Cosmic idx={idx_bg}, MSE={mse_bg:.5f} "
-            f"(target p{args.bg_percentile:.1f}={target_bg:.5f}, kept {kept_bg}/{total_bg} after nonzero filter)"
-        )
-        print(
-            f"  BNB    idx={idx_bnb}, MSE={mse_bnb:.5f} "
-            f"(target p{args.bnb_percentile:.1f}={target_bnb:.5f}, kept {kept_bnb}/{total_bnb} after nonzero filter)"
-        )
-        print(f"  nue    idx={idx_nue}, MSE={mse_nue:.5f} (failure example)")
 
     configs = [
         ("Cosmic (BG)", args.bg_h5, idx_bg),
@@ -375,14 +300,12 @@ def main():
     samples = []
     for label, h5_path, idx in configs:
         raw, n = read_raw_image(h5_path, idx)
-        inp, out, mse = get_prediction(teacher, raw, data_min, data_max)
-        print(f"{label}: idx={idx}/{n-1}, MSE={mse:.5f}, input_max={inp.max():.4f}, output_max={out.max():.4f}")
+        inp = normalize(raw, data_min, data_max)
+        print(f"{label}: idx={idx}/{n-1}, input_max={inp.max():.4f}")
         samples.append({
             "label": label,
             "idx": idx,
             "inp": inp,
-            "out": out,
-            "mse": mse,
         })
 
     render_figure(samples, args.out, args.dpi)
