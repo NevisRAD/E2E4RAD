@@ -40,16 +40,17 @@ Table~\ref{tab:model_sizes} shows the size of the different models and table~\re
 
 \begin{table}[h]
     \centering
-    \caption{Per-input inference latency for each model and platform. GPU latencies are measured on an NVIDIA A100 (20 GB) as single-sample calls after a warm-up phase. CPU latency uses the hls4ml-generated C-simulation (ap\_fixed software emulation) on a single core of an Intel Xeon Gold 6226 at 2.70 GHz; values are reported as mean $\pm$ standard deviation over 2000 calls. FPGA latency is the pure-compute HLS synthesis estimate (12{,}365 clock cycles at 500 MHz); end-to-end latency including PCIe transfer is measured from \texttt{make run}.}
+    \caption{Per-input inference latency for each model and platform. GPU latencies are reported at two batch sizes: batch size 1 (sequential, one sample at a time — comparable to the single-CU FPGA) and batch size 512 (bulk throughput mode). GPU values are measured on an NVIDIA A100 (20 GB) after warm-up; sequential values are mean $\pm$ std over 50 calls. The teacher uses cuDNN-optimized \texttt{Conv2D} kernels while the student uses QKeras quantized operations (fixed-point emulation on GPU), giving lower throughput despite far fewer parameters. CPU latency uses the hls4ml-generated C-simulation (ap\_fixed software emulation) on a single core of an Intel Xeon Gold 6226 at 2.70 GHz; values are mean $\pm$ std over 2000 calls. FPGA latency is the end-to-end wall-clock value (including PCIe transfer) measured by the host application with a single compute unit. The pure-compute HLS synthesis estimate is 24.73~\textmu s (12{,}365 cycles at 500 MHz); the remaining $\approx$29~\textmu s is PCIe round-trip overhead.}
     \label{tab:latencies}
-    \begin{tabular}{llr}
+    \begin{tabular}{llrr}
         \hline
-        Model & Platform & Per-input latency [\textmu s] \\
+        \multirow{2}{*}{Model} & \multirow{2}{*}{Platform} & \multicolumn{2}{c}{Per-input latency [\textmu s]} \\
+        & & batch = 1 & batch = 512 \\
         \hline
-        Teacher (FireflyT-tight)  & GPU (A100)          & -- \\
-        Python Student (QKeras)   & GPU (A100)          & -- \\
-        HLS Student (C-sim)       & CPU (Xeon Gold 6226)& 1{,}874 $\pm$ 231 \\
-        HLS Student               & FPGA (Alveo U250)   & 24.73 \\
+        Teacher (FireflyT-tight)  & GPU (A100)           & -- $\pm$ -- & 28.8 \\
+        Python Student (QKeras)   & GPU (A100)           & -- $\pm$ -- & 50.6 \\
+        HLS Student (C-sim)       & CPU (Xeon Gold 6226) & \multicolumn{2}{c}{1{,}874 $\pm$ 231} \\
+        HLS Student               & FPGA (Alveo U250)    & \multicolumn{2}{c}{53.49} \\
         \hline
     \end{tabular}
 \end{table}
