@@ -21,8 +21,9 @@ If you want to manually pick samples:
 If you want to auto-pick difficult examples (highest nonzero-pixel MSE in a scan):
   python plot_nueccevd_examples.py ... --pick-failure --scan-size 500
 
-If you want a contrast set (good Cosmic + good BNB + failing nue):
-    python plot_nueccevd_examples.py ... --pick-contrast --scan-size 500
+If you want a contrast set (typical-good Cosmic/BNB + failing nue):
+        python plot_nueccevd_examples.py ... --pick-contrast --scan-size 500 \
+            --bg-percentile 50 --bnb-percentile 50 --min-nonzero 20
 """
 
 import argparse
@@ -70,9 +71,15 @@ def parse_args():
     parser.add_argument("--pick-failure", action="store_true",
                         help="Auto-pick highest-MSE sample per class in [0, scan-size)")
     parser.add_argument("--pick-contrast", action="store_true",
-                        help="Auto-pick lowest-MSE for BG/BNB and highest-MSE for nue")
+                        help="Auto-pick percentile-MSE for BG/BNB and highest-MSE for nue")
     parser.add_argument("--scan-size", type=int, default=300,
                         help="Entries to scan per class when --pick-failure is set")
+    parser.add_argument("--bg-percentile", type=float, default=50.0,
+                        help="Target MSE percentile for cosmic sample in --pick-contrast")
+    parser.add_argument("--bnb-percentile", type=float, default=50.0,
+                        help="Target MSE percentile for BNB sample in --pick-contrast")
+    parser.add_argument("--min-nonzero", type=int, default=20,
+                        help="Minimum nonzero pixels required when selecting BG/BNB in --pick-contrast")
 
     parser.add_argument("--list", action="store_true",
                         help="Print short entry summaries and exit")
@@ -203,6 +210,32 @@ def pick_min_mse_index(h5_path, teacher, data_min, data_max, scan_size):
     return best_idx, best_mse
 
 
+def collect_scan_stats(h5_path, teacher, data_min, data_max, scan_size):
+    with h5py.File(h5_path, "r") as f:
+        n = int(f["image"].shape[0])
+        end = min(scan_size, n)
+
+    stats = []
+    for idx in range(end):
+        raw, _ = read_raw_image(h5_path, idx)
+        inp, out, mse = get_prediction(teacher, raw, data_min, data_max)
+        nonzero = int((inp > 0).sum())
+        stats.append((idx, mse, nonzero))
+    return stats
+
+
+def pick_percentile_mse_index(h5_path, teacher, data_min, data_max, scan_size, percentile, min_nonzero=0):
+    stats = collect_scan_stats(h5_path, teacher, data_min, data_max, scan_size)
+    filtered = [x for x in stats if x[2] >= min_nonzero]
+    if not filtered:
+        filtered = stats
+
+    mses = np.array([x[1] for x in filtered], dtype=np.float32)
+    target = float(np.percentile(mses, percentile))
+    best_idx, best_mse, _ = min(filtered, key=lambda x: abs(x[1] - target))
+    return best_idx, best_mse, target, len(filtered), len(stats)
+
+
 def render_figure(samples, out_path, dpi):
     # rows: class; cols: input, reconstruction, residual, failure overlay
     fig, axes = plt.subplots(3, 4, figsize=(14, 9))
@@ -288,6 +321,11 @@ def main():
     if args.pick_failure and args.pick_contrast:
         raise ValueError("Use only one of --pick-failure or --pick-contrast")
 
+    if not (0.0 <= args.bg_percentile <= 100.0):
+        raise ValueError("--bg-percentile must be in [0, 100]")
+    if not (0.0 <= args.bnb_percentile <= 100.0):
+        raise ValueError("--bnb-percentile must be in [0, 100]")
+
     if args.pick_failure:
         print(f"Auto-selecting high-MSE examples using scan-size={args.scan_size}...")
         idx_bg, mse_bg = pick_max_mse_index(args.bg_h5, teacher, data_min, data_max, args.scan_size)
@@ -299,11 +337,33 @@ def main():
 
     if args.pick_contrast:
         print(f"Auto-selecting contrast examples using scan-size={args.scan_size}...")
-        idx_bg, mse_bg = pick_min_mse_index(args.bg_h5, teacher, data_min, data_max, args.scan_size)
-        idx_bnb, mse_bnb = pick_min_mse_index(args.bnb_h5, teacher, data_min, data_max, args.scan_size)
+        idx_bg, mse_bg, target_bg, kept_bg, total_bg = pick_percentile_mse_index(
+            args.bg_h5,
+            teacher,
+            data_min,
+            data_max,
+            args.scan_size,
+            percentile=args.bg_percentile,
+            min_nonzero=args.min_nonzero,
+        )
+        idx_bnb, mse_bnb, target_bnb, kept_bnb, total_bnb = pick_percentile_mse_index(
+            args.bnb_h5,
+            teacher,
+            data_min,
+            data_max,
+            args.scan_size,
+            percentile=args.bnb_percentile,
+            min_nonzero=args.min_nonzero,
+        )
         idx_nue, mse_nue = pick_max_mse_index(args.nue_h5, teacher, data_min, data_max, args.scan_size)
-        print(f"  Cosmic idx={idx_bg}, MSE={mse_bg:.5f} (good reconstruction)")
-        print(f"  BNB    idx={idx_bnb}, MSE={mse_bnb:.5f} (good reconstruction)")
+        print(
+            f"  Cosmic idx={idx_bg}, MSE={mse_bg:.5f} "
+            f"(target p{args.bg_percentile:.1f}={target_bg:.5f}, kept {kept_bg}/{total_bg} after nonzero filter)"
+        )
+        print(
+            f"  BNB    idx={idx_bnb}, MSE={mse_bnb:.5f} "
+            f"(target p{args.bnb_percentile:.1f}={target_bnb:.5f}, kept {kept_bnb}/{total_bnb} after nonzero filter)"
+        )
         print(f"  nue    idx={idx_nue}, MSE={mse_nue:.5f} (failure example)")
 
     configs = [
