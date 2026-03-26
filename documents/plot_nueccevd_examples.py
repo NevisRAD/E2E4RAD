@@ -239,6 +239,13 @@ def pick_percentile_mse_index(h5_path, teacher, data_min, data_max, scan_size, p
 
 def render_figure(samples, out_path, dpi):
     # Single-row overview of normalized input examples.
+    plt.rcParams.update({
+        "font.size": 14,
+        "axes.titlesize": 16,
+        "figure.titlesize": 18,
+        "xtick.labelsize": 12,
+        "ytick.labelsize": 12,
+    })
     fig, axes = plt.subplots(1, 3, figsize=(12, 4))
 
     for col, sample in enumerate(samples):
@@ -248,12 +255,13 @@ def render_figure(samples, out_path, dpi):
 
         vmax = max(float(inp.max()), 1e-6)
         im = axes[col].imshow(inp, origin="lower", cmap="viridis", vmin=0, vmax=vmax)
-        axes[col].set_title(f"{label} (idx={idx})", fontsize=10)
+        axes[col].set_title(f"{label} (idx={idx})", fontsize=16)
         axes[col].set_xticks([])
         axes[col].set_yticks([])
-        plt.colorbar(im, ax=axes[col], fraction=0.046, pad=0.02)
+        cbar = plt.colorbar(im, ax=axes[col], fraction=0.046, pad=0.02)
+        cbar.ax.tick_params(labelsize=12)
 
-    fig.suptitle("Normalized input examples: Cosmic, BNB, and nue", fontsize=12, y=0.99)
+    fig.suptitle("Normalized input examples: Cosmic, BNB, and nue", fontsize=18, y=1.02)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
 
     out_path = os.path.expanduser(out_path)
