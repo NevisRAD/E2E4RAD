@@ -22,13 +22,13 @@ os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 import numpy as np
 import tensorflow as tf
 
-sys.path.insert(0, "/workspace/uBOpenV2/notebook")
+sys.path.insert(0, "/exp/dune/data/users/sc5303/RAD/ubOpenV2/notebook")
 from models_neutrino import FireflyT_ubV2_64_tight, Firefly_uBV2_64
 
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-MODEL_DIR   = "/workspace/RAD_FPGA/saved_models/ubOpenV2"
+MODEL_DIR   = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data/anomaly_model/student_qkeras"
 INPUT_SHAPE = (64, 64, 1)
 WARMUP_RUNS = 10   # number of warm-up batches (not timed)
 N_REPEAT    = 50   # number of timed runs
