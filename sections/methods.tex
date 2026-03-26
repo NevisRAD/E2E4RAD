@@ -1,25 +1,25 @@
 \section{Methods}
 \label{sec:methods}
 
-\subsection{Input Data and Preprocessing}
-For a relatively simple anomaly metric, we follow the approach from the SparsePixels team. The publicly available MicroBooNE data is made out of real cosmic interactions, which were taken from the detector, with neutrino interaction simulations overlaid on top. The two neutrino interaction types are neutrinos from the Boosted Neutrino Beam (BNB). The first sample includes all types of neutrinos and interactions (taking place in the whole cryostat volume). The second sample is restricted to charged-current electron neutrino interactions within the argon active volume of the time projection chamber. The data is processed and split into three different types; cosmic interactions, generic BNB interactions, and electron neutrino interactions.
+\subsection{Input data and preprocessing}
+For a relatively simple anomaly metric, we follow the approach used by the SparsePixels team. The publicly available MicroBooNE dataset consists of real cosmic interactions recorded in the detector, with simulated neutrino interactions overlaid. The two neutrino interaction categories come from the Booster Neutrino Beam (BNB). The first sample includes all neutrino flavors and interaction types occurring throughout the cryostat volume. The second sample is restricted to charged-current electron-neutrino interactions within the active argon volume of the time projection chamber. The data are processed and split into three categories: cosmic interactions, generic BNB interactions, and electron-neutrino interactions.
 
-The dataset is already preprocessed, having undergone denoising and de-convolution for the induction planes. This work utilizes the collection plane only. One single collection plane event is made out of 6400 timeticks and 3456 wire channels. Each lattice point in this two-dimensional image contains one ADC value. For one event, the neutrino interaction is selected as a 256-timetick, 512-channel window. Additionally five cosmic interactions with the same window are chosen randomly. This window gets resized as a $64\times64$ input, which helps in reducing the network size. After resizing, a ADC sum threshold of 50 ADC is applied to remove any low-energy depositions which would not be beneficial in the training. As the DUNE work showed that training the autoencoder with a normalized ADC input performs better, we apply the same min-max normalization to the ADC values. An example of a processed input image for the electron neutrino interaction is shown in Figure~\ref{fig:nueCCEVD}.
+The dataset is already preprocessed, having undergone denoising and deconvolution for the induction planes. This work uses only the collection plane. A single collection-plane event consists of 6400 timeticks and 3456 wire channels. Each lattice point in this two-dimensional image contains one ADC value. For each event, the neutrino interaction is selected in a 256-timetick, 512-channel window. In addition, five cosmic interactions with the same window size are chosen randomly. Each window is then resized to a $64\times64$ input, which helps reduce network size. After resizing, an ADC-sum threshold of 50 ADC is applied to remove low-energy depositions that are not beneficial for training. Because the DUNE study showed that training the autoencoder with normalized ADC input performs better, we apply the same min-max normalization to ADC values. Example normalized input images for cosmic, BNB, and electron-neutrino samples are shown in figure~\ref{fig:nueCCEVD}.
 
 \begin{figure}
     \centering
-    \includegraphics[width=\textwidth]{plots/methods/fig_nueCCEVD}
-    \caption{Example input image for an electron neutrino interaction after preprocessing.}
+    \includegraphics[width=\textwidth]{plots/methods/fig_nueCCEVD_examples}
+    \caption{Normalized input examples after preprocessing for cosmic, BNB, and electron-neutrino interactions.}
     \label{fig:nueCCEVD}
 \end{figure}
 
 
-\subsection{Autoencoder-based Anomaly Detection with Knowledge Distillation}
-The Teacher autoencoder is made out of an encoding part, consisting of four convolutional layers, a convolutional bottleneck, and a decoder which mirrors the structure of the encoder, resulting in an output which has the same format as the input. The Student is made out of three convolutional layers followed by different pooling and dense layers, giving a single output. This structure was specifically chosen to minimize the number of parameters while still maintaining sensitivity to anomalies, keeping FPGA deployment in mind.
+\subsection{Autoencoder-based anomaly detection with knowledge distillation}
+The Teacher autoencoder consists of an encoder with four convolutional layers, a convolutional bottleneck, and a decoder that mirrors the encoder structure, resulting in an output with the same format as the input. The Student consists of three convolutional layers followed by pooling and dense layers, yielding a single output. This structure was chosen to minimize the number of parameters while maintaining sensitivity to anomalies, with FPGA deployment in mind.
 
-Following the approach in~\cite{pol2023kd}, we apply both outlier exposure and co-learning in the knowledge distillation process. The autoencoder is trained on cosmic interactions. While training, the mean squared error (MSE) between input and output is minimized. This MSE is also given as the output target of the Student. The Student is trained to minimize the difference between Teacher MSE and student output. In co-learning, a combination of MSE and distillation is minimized. For outlier exposure, a small amount of out-of-distribution inputs are injected, and are penalized when being reconstructed well. This stirs the anomaly detection to be better in recognizing outliers compared to no outlier exposure, which doesn't penalize outliers, only rewards good reconstruction of the given dataset.
+Following the approach in~\cite{pol2023kd}, we apply both outlier exposure and co-learning in the knowledge distillation process. The autoencoder is trained on cosmic interactions. During training, the mean squared error (MSE) between input and output is minimized. This MSE is also used as the target output for the Student. The Student is trained to minimize the difference between the Teacher MSE and the Student output. In co-learning, a combination of reconstruction MSE and distillation loss is minimized. For outlier exposure, a small fraction of out-of-distribution inputs is injected and penalized when reconstructed too well. This improves anomaly recognition relative to training without outlier exposure, which only rewards good reconstruction of the nominal dataset.
 
-The majority of cosmic interactions will be muons. The majority of BNB interactions will be coming from muon neutrinos, which result in muons as well. Therefore, the Teacher is trained on cosmic interactions, with the target anomaly being electron neutrino interactions. For training, the cosmic interaction were split into 65\%, 15\%, 20\% of train, val, test, which results in NUMBER input images. The amount of electron neutrino interaction used for outlier exposure is 25\%, resulting in NUMBER input images. The loss curve of the training process, and a correlation scatter plot between Teacher and Student is given in Figure~\ref{fig:lossTrain} and Figure~\ref{fig:correlationScatter} respectively. The Teacher with 59{,}375 parameters was able to be sized down to 897 parameters for the Student.
+The majority of cosmic interactions are muon-like. Likewise, most BNB interactions originate from muon neutrinos and are therefore also muon-like. Consequently, the Teacher is trained on cosmic interactions, with electron-neutrino interactions treated as the target anomaly. For training, the cosmic interactions were split into 65\%, 15\%, and 20\% for train, validation, and test, respectively, resulting in NUMBER input images. The fraction of electron-neutrino interactions used for outlier exposure is 25\%, resulting in NUMBER input images. The training loss curve and a correlation scatter plot between Teacher and Student are shown in figure~\ref{fig:lossTrain} and figure~\ref{fig:correlationScatter}, respectively. The Teacher model with 59{,}375 parameters is compressed to a Student model with 897 parameters.
 
 \begin{figure}
     \centering
@@ -31,17 +31,17 @@ The majority of cosmic interactions will be muons. The majority of BNB interacti
 \begin{figure}
     \centering
     \includegraphics[width=\textwidth]{plots/methods/fig_correlationScatter}
-    \caption{Correlation scatterplot between the Teacher MSE and Student output.}
+    \caption{Correlation scatter plot between the Teacher MSE and Student output.}
     \label{fig:correlationScatter}
 \end{figure}
 
 
 \subsection{Deployment on FPGA}
-The student model in converted to high-level synthesis language (HLS) using \texttt{hls4ml} with a \texttt{VitisAccelerator} backend. Specific per-layer precision is fine-tuned to achieve a good, near identical output between the python-Student and HLS-Student. The python-Student is also built using qkeras, which allows for quantization aware learning, helping in the HLS conversion. A correlation scatter plot of the outputs between the python-Student, the synthesized HLS-Student (simulation only), and the FPGA-deployed HLS-Student is given in Figure~\ref{fig:correlationScatterHLS}.
+The Student model is converted to high-level synthesis (HLS) using \texttt{hls4ml} with a \texttt{VitisAccelerator} backend. Per-layer precision is fine-tuned to achieve near-identical outputs between the Python Student and HLS Student. The Python Student is built with QKeras, which enables quantization-aware training and supports HLS conversion. A correlation scatter plot comparing outputs from the Python Student, the synthesized HLS Student (simulation only), and the FPGA-deployed HLS Student is shown in figure~\ref{fig:correlationScatterHLS}.
 
 \begin{figure}
     \centering
     \includegraphics[width=\textwidth]{example-image-a}
-    \caption{Correlation scatterplot between python-Student and HLS-Students outputs.}
+    \caption{Correlation scatter plot between Python Student and HLS Student outputs.}
     \label{fig:correlationScatterHLS}
 \end{figure}

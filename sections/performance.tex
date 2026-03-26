@@ -1,19 +1,19 @@
 \section{Performance}
 \label{sec:performance}
-The performance is measured in terms of efficiency and purity as a function of anomaly score with electron neutrino interactions as target signal. Efficiency is the amount of electron neutrino interactions out of all electron neutrino interactions. Purity is the amount of electron neutrino interactions out of all interactions passing the selection. As a single metric value, the area under the efficiency-purity curve (AUC) is also given in Figure~\ref{fig:performanceNue}. Five different categories are given. Raw ADC, normalized ADC, Teacher, python-Student, and FPGA-deployed HLS-Student.
+Performance is measured in terms of efficiency and purity as a function of anomaly score, with electron-neutrino interactions as the target signal. Efficiency is the fraction of selected electron-neutrino interactions out of all electron-neutrino interactions. Purity is the fraction of selected electron-neutrino interactions out of all interactions passing the selection. As a single summary metric, the area under the efficiency-purity curve (AUC) is also reported in figure~\ref{fig:performanceNue}. Five categories are compared: raw ADC, normalized ADC, Teacher, Python Student, and FPGA-deployed HLS Student.
 
-As a comparison, the efficiency-purity curve is also shown with BNB neutrino interaction as target signal in Figur~\ref{fig:performanceBNB}. Note that the network is performing significantly worse than for electron neutrinos. This is expected as the cosmic interaction dataset, which the model was trained on will be similar to the BNB neutrino interaction dataset, sharing majority of muons.
+For comparison, the efficiency-purity curve is also shown with BNB neutrino interactions as the target signal in figure~\ref{fig:performanceBNB}. The network performs significantly worse than in the electron-neutrino case. This is expected because the cosmic interaction dataset used for training is similar to the BNB interaction dataset, with both dominated by muon-like topologies.
 
 \begin{figure}
     \centering
     \includegraphics[width=\textwidth]{plots/performance/fig_performanceNue}
-    \caption{Efficiency-Purity plot targeting electron neutrino interaction selection.}
+    \caption{Efficiency-purity plot for electron-neutrino interaction selection.}
     \label{fig:performanceNue}
 \end{figure}
 
 \begin{figure}
     \centering
     \includegraphics[width=\textwidth]{plots/performance/fig_performanceBNB}
-    \caption{Efficiency-Purity plot targeting BNB neutrino interaction selection.}
+    \caption{Efficiency-purity plot for BNB neutrino interaction selection.}
     \label{fig:performanceBNB}
 \end{figure}
