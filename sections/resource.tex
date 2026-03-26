@@ -47,10 +47,10 @@ As shown in table~\ref{tab:model_sizes}, the sizes of the different models are s
         \multirow{2}{*}{Model} & \multirow{2}{*}{Platform} & \multicolumn{2}{c}{Per-input latency [\textmu s]} \\
         & & batch = 1 & batch = 512 \\
         \hline
-        Teacher (FireflyT-tight)  & GPU (A100)           & $10{,}274 \pm 1{,}471$ & 28.8 \\
-        Python Student (QKeras)   & GPU (A100)           & $27{,}020 \pm 6{,}398$ & 50.6 \\
-        HLS Student (C-sim)       & CPU (Xeon Gold 6226) & 1{,}874 $\pm$ 231 & \\
-        HLS Student               & FPGA (Alveo U250)    & 53.49 & \\
+        Teacher (FireflyT-tight)  & GPU (Nvidia A100)           & $10{,}274 \pm 1{,}471$ & 28.8 \\
+        Python Student (QKeras)   & GPU (Nvidia A100)           & $27{,}020 \pm 6{,}398$ & 50.6 \\
+        HLS Student (C-sim)       & CPU (Intel Xeon Gold 6226) & 1{,}874 $\pm$ 231 & \\
+        HLS Student               & FPGA (Xilinx Alveo U250)    & 53.49 & \\
         \hline
     \end{tabular}
 \end{table}
