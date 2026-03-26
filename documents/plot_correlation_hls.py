@@ -96,6 +96,14 @@ print(f"  FPGA      vs HLS    : MAE={mae_fpga_h:.5f}  max={max_fpga_h:.5f}")
 # ─────────────────────────────────────────────
 # PLOT — 3 panels side by side
 # ─────────────────────────────────────────────
+plt.rcParams.update({
+    "font.size": 14,
+    "axes.titlesize": 16,
+    "figure.titlesize": 18,
+    "xtick.labelsize": 12,
+    "ytick.labelsize": 12,
+})
+
 fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
 
 scatter_kw = dict(s=1, alpha=0.25, rasterized=True, color="#1f77b4", linewidths=0)
@@ -116,17 +124,17 @@ for ax, (x, y, xlabel, ylabel, note) in zip(axes, panels):
     hi = max(x.max(), y.max())
     ax.plot([lo, hi], [lo, hi], "r--", linewidth=1.0, label="ideal")
 
-    ax.set_xlabel(xlabel, fontsize=10)
-    ax.set_ylabel(ylabel, fontsize=10)
-    ax.set_title(note, fontsize=9)
-    ax.legend(fontsize=8, markerscale=0)
+    ax.set_xlabel(xlabel, fontsize=14)
+    ax.set_ylabel(ylabel, fontsize=14)
+    ax.set_title(note, fontsize=16)
+    ax.legend(fontsize=12, markerscale=0)
     ax.grid(True, alpha=0.3)
 
 plt.suptitle(
     f"Output correlation: python Student vs HLS C-sim vs FPGA  (n={n:,} BG samples)",
-    fontsize=11, y=1.02,
+    fontsize=18, y=1.03,
 )
-plt.tight_layout()
+plt.tight_layout(rect=[0, 0, 1, 0.95])
 plt.savefig(OUT_PATH, dpi=200, bbox_inches="tight")
 print(f"\nSaved → {OUT_PATH}")
 plt.close()

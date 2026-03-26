@@ -18,7 +18,6 @@ import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.colors as mcolors
 
 # ─────────────────────────────────────────────
 # PATHS
@@ -40,35 +39,39 @@ label_cfg = {
 }
 
 # ─────────────────────────────────────────────
-# COMPUTE PEARSON CORRELATION (all samples)
-# ─────────────────────────────────────────────
-r = np.corrcoef(df["teacher_score"], df["student_score"])[0, 1]
-
-# ─────────────────────────────────────────────
 # PLOT
 # ─────────────────────────────────────────────
-fig, ax = plt.subplots(figsize=(6, 5.5))
+plt.rcParams.update({
+    "font.size": 14,
+    "axes.titlesize": 16,
+    "figure.titlesize": 18,
+    "xtick.labelsize": 12,
+    "ytick.labelsize": 12,
+})
 
-# Draw a reference diagonal (perfect correlation guide)
-all_x = df["teacher_score"].values
-x_line = np.linspace(all_x.min(), all_x.max(), 200)
-# fit a line for reference
-coeffs = np.polyfit(df["teacher_score"], df["student_score"], 1)
-ax.plot(x_line, np.polyval(coeffs, x_line),
-        color="gray", linewidth=1.0, linestyle="--", zorder=1, label="Linear fit")
+fig, axes = plt.subplots(1, 3, figsize=(14, 4.2), sharex=True, sharey=True)
 
-for lbl, (name, color, alpha, size) in label_cfg.items():
+for ax, lbl in zip(axes, [0, 1, 2]):
+    name, color, alpha, size = label_cfg[lbl]
     sub = df[df["label"] == lbl]
-    ax.scatter(sub["teacher_score"], sub["student_score"],
-               s=size, alpha=alpha, color=color, label=f"{name} (n={len(sub):,})",
+
+    x = sub["teacher_score"].values
+    y = sub["student_score"].values
+    r = np.corrcoef(x, y)[0, 1] if len(sub) > 1 else np.nan
+
+    ax.scatter(x, y,
+               s=size, alpha=alpha, color=color,
                linewidths=0, rasterized=True)
 
-ax.set_xlabel("Teacher MSE (nonzero-pixel)", fontsize=12)
-ax.set_ylabel("Student output", fontsize=12)
-ax.set_title(f"Teacher–Student score correlation  ($r={r:.3f}$)", fontsize=12)
-ax.legend(fontsize=9, markerscale=2.5)
-ax.grid(True, alpha=0.3)
-plt.tight_layout()
+    ax.set_title(f"{name}\n(n={len(sub):,}, r={r:.3f})", fontsize=16)
+    ax.set_xlabel("Teacher MSE (nonzero-pixel)", fontsize=14)
+    ax.set_xlim(0.0, 0.25)
+    ax.set_ylim(0.0, 4.0)
+    ax.grid(True, alpha=0.3)
+
+axes[0].set_ylabel("Student output", fontsize=14)
+fig.suptitle("Teacher-Student score correlation by class", fontsize=18, y=1.02)
+plt.tight_layout(rect=[0, 0, 1, 0.96])
 plt.savefig(OUT_PATH, dpi=200, bbox_inches="tight")
 print(f"Saved → {OUT_PATH}")
 plt.close()
