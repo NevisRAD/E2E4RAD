@@ -25,15 +25,15 @@ Table~\ref{tab:model_sizes} shows the size of the different models and table~\re
     \centering
     \caption{Hardware utilization of the HLS Student kernel on the Xilinx Alveo U250 (xcu250-figd2104-2L-e), as reported by Vitis HLS synthesis. SLR utilization is given for a single super logic region.}
     \label{tab:utilization}
-    \begin{tabular}{lrrrr}
+    \begin{tabular}{lrrr}
         \hline
-        Resource & Used & Available (total) & Utilization (\%) & Available (SLR) & Util.\ SLR (\%) \\
+        Resource & Used & Available total (\%) & Available SLR (\%) \\
         \hline
-        BRAM\_18K &    51 &  5{,}376 & $<$1 & 1{,}344 &  3 \\
-        DSP       &   522 & 12{,}288 &    4 & 3{,}072 & 16 \\
-        FF        & 26{,}189 & 3{,}456{,}000 & $<$1 & 864{,}000 &  3 \\
-        LUT       & 49{,}625 & 1{,}728{,}000 &    2 & 432{,}000 & 11 \\
-        URAM      &     0 &  1{,}280 &    0 &     320 &  0 \\
+        BRAM\_18K &    51 &  5{,}376 ($<$1) & 1{,}344 (3) \\
+        DSP       &   522 & 12{,}288 (4)    & 3{,}072 (16) \\
+        FF        & 26{,}189 & 3{,}456{,}000 ($<$1) & 864{,}000 (3) \\
+        LUT       & 49{,}625 & 1{,}728{,}000 (2)    & 432{,}000 (11) \\
+        URAM      &     0 &  1{,}280 (0)    &     320 (0) \\
         \hline
     \end{tabular}
 \end{table}
