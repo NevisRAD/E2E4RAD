@@ -1,10 +1,10 @@
 \section{Resource utilization and latency}
 \label{sec:resource}
-For each stage, we report resource utilization and inference latency on the test dataset, which consists of XX cosmic interactions. These numbers should not be used as direct comparisons, since measurements were taken on different machines with different hardware specifications. In addition, per-inference overhead can play a significant role.
+For each stage, we report resource utilization and inference latency on the test dataset, which consists of 16{,}358 cosmic interactions. These numbers should not be used as direct comparisons, since measurements were taken on different machines with different hardware specifications. In addition, per-inference overhead can play a significant role.
 
-GPU measurements were performed on an NVIDIA A100 with 20 GB of VRAM. The CPU used to run the HLS Student is an Intel Xeon Gold 6226 running at 2.70 GHz. The FPGA is an Alveo U250 with the \texttt{xilinx\_u250\_gen3x16\_xdma\_shell\_4\_1} shell running at 500 MHz. Although the CPU and FPGA provide multiple cores or compute units (CUs), all reported values are from a single unit only. For CPU and FPGA runs, latency could be further reduced by replicating the same network instance across multiple units, enabling parallelization.
+GPU measurements were performed on an NVIDIA A100 node with 20 GB of VRAM. The CPU used to run the HLS Student is an Intel Xeon Gold 6226 running at 2.70 GHz. The FPGA is an Alveo U250 with the \texttt{xilinx\_u250\_gen3x16\_xdma\_shell\_4\_1} shell running at 500 MHz. Although the CPU and FPGA provide multiple cores or compute units (CUs), all reported values are from a single unit only. For CPU and FPGA runs, latency could be further reduced by replicating the same network instance across multiple units, enabling parallelization.
 
-As shown in table~\ref{tab:model_sizes}, the sizes of the different models are summarized, and table~\ref{tab:utilization} reports hardware utilization from HLS synthesis. Per-input latency for the different models is given in table~\ref{tab:latencies}.
+As shown in table~\ref{tab:model_sizes}, the sizes of the different models are summarized, and table~\ref{tab:utilization} reports hardware utilization from HLS synthesis. Per-input latency for the different models is given in table~\ref{tab:latencies}. GPU latencies are reported at batch size 1 (sequential, one sample at a time, comparable to single-CU FPGA operation) and batch size 512 (bulk throughput mode), measured on an NVIDIA A100 (20 GB) after warm-up; sequential GPU values are reported as mean $\pm$ std over 50 calls. Although the Student has far fewer parameters, the Teacher can be faster on GPU because it uses cuDNN-optimized \texttt{Conv2D} kernels, while the QKeras Student executes quantized operations with fixed-point emulation. CPU latency uses the \texttt{hls4ml}-generated C-simulation (\texttt{ap\_fixed} software emulation) on a single core of an Intel Xeon Gold 6226 at 2.70 GHz, reported as mean $\pm$ std over 2000 calls. FPGA latency is the end-to-end wall-clock value (including PCIe transfer) measured by the host application with a single compute unit. For reference, the pure-compute HLS synthesis estimate is 24.73~\textmu s (12{,}365 cycles at 500 MHz), making the remaining $\approx$29~\textmu s attributable to PCIe round-trip overhead.
 
 \begin{table}[h]
     \centering
@@ -40,15 +40,15 @@ As shown in table~\ref{tab:model_sizes}, the sizes of the different models are s
 
 \begin{table}[h]
     \centering
-    \caption{Per-input inference latency for each model and platform. GPU latencies are reported at two batch sizes: batch size 1 (sequential, one sample at a time — comparable to the single-CU FPGA) and batch size 512 (bulk throughput mode). GPU values are measured on an NVIDIA A100 (20 GB) after warm-up; sequential values are mean $\pm$ std over 50 calls. The teacher uses cuDNN-optimized \texttt{Conv2D} kernels while the student uses QKeras quantized operations (fixed-point emulation on GPU), giving lower throughput despite far fewer parameters. CPU latency uses the hls4ml-generated C-simulation (ap\_fixed software emulation) on a single core of an Intel Xeon Gold 6226 at 2.70 GHz; values are mean $\pm$ std over 2000 calls. FPGA latency is the end-to-end wall-clock value (including PCIe transfer) measured by the host application with a single compute unit. The pure-compute HLS synthesis estimate is 24.73~\textmu s (12{,}365 cycles at 500 MHz); the remaining $\approx$29~\textmu s is PCIe round-trip overhead.}
+    \caption{Per-input inference latency for each model and platform (GPU batch size 1 and 512, single-core C-sim CPU, and single-CU end-to-end FPGA).}
     \label{tab:latencies}
     \begin{tabular}{llrr}
         \hline
         \multirow{2}{*}{Model} & \multirow{2}{*}{Platform} & \multicolumn{2}{c}{Per-input latency [\textmu s]} \\
         & & batch = 1 & batch = 512 \\
         \hline
-        Teacher (FireflyT-tight)  & GPU (Nvidia A100)           & $10{,}274 \pm 1{,}471$ & 28.8 \\
-        Python Student (QKeras)   & GPU (Nvidia A100)           & $27{,}020 \pm 6{,}398$ & 50.6 \\
+        Teacher (FireflyT-tight)  & GPU (NVIDIA A100)           & $10{,}274 \pm 1{,}471$ & 28.8 \\
+        Python Student (QKeras)   & GPU (NVIDIA A100)           & $27{,}020 \pm 6{,}398$ & 50.6 \\
         HLS Student (C-sim)       & CPU (Intel Xeon Gold 6226) & 1{,}874 $\pm$ 231 & \\
         HLS Student               & FPGA (Xilinx Alveo U250)    & 53.49 & \\
         \hline
