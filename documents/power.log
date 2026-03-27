@@ -1,0 +1,76 @@
+(hls_RAD) RAD@cleopatra:~/E2E4RAD/documents$ python measure_power.py                                                                                                                                                                                          
+                                                                                                                                                                                                                                                              
+============================================================                                                                                                                                                                                                  
+CPU idle baseline (10s) ...                                                                                                                                                                                                                                   
+  CPU idle power : 64.75 W  (both sockets, RAPL)                                                                                                                                                                                                              
+                                                                                                                                                                                                                                                              
+FPGA idle power ...                                                                                                                                                                                                                                           
+  FPGA idle power: 26.14 W                                                                                                                                                                                                                                    
+                                                                                                                                                                                                                                                              
+============================================================                                                                                                                                                                                                  
+CPU active power during C-sim (2000 calls) ...                                                                                                                                                                                                                
+  Loaded: /mnt/storage1/RAD/RAD_FPGA/saved_models/hls/ubOpenV2_firefly/firmware/myproject-f421570e.so                                                                                                                                                         
+  2000 calls in 3.68 s  (1837.7 us/call)                                                                                                                                                                                                                      
+  CPU active power : 104.41 W  (both sockets, RAPL)                                                                                                                                                                                                           
+  CPU draw increase: +39.65 W over idle                                                                                                                                                                                                                       
+                                                                                                                                                                                                                                                              
+============================================================                                                                                                                                                                                                  
+FPGA active power during host run ...
+Traceback (most recent call last):
+  File "/mnt/storage1/RAD/E2E4RAD/documents/measure_power.py", line 328, in <module>
+    main()
+  File "/mnt/storage1/RAD/E2E4RAD/documents/measure_power.py", line 267, in main
+    poller.join()
+  File "/mnt/storage1/RAD/.conda/envs/hls_RAD/lib/python3.9/threading.py", line 1060, in join
+    self._wait_for_tstate_lock()
+  File "/mnt/storage1/RAD/.conda/envs/hls_RAD/lib/python3.9/threading.py", line 1082, in _wait_for_tstate_lock
+    self._stop()
+TypeError: 'Event' object is not callable
+(hls_RAD) RAD@cleopatra:~/E2E4RAD/documents$ python measure_power.py
+
+============================================================
+CPU idle baseline (10s) ...
+  CPU idle power : 65.31 W  (both sockets, RAPL)
+
+FPGA idle power ...
+  FPGA idle power: 26.26 W
+
+============================================================
+CPU active power during C-sim (2000 calls) ...
+  Loaded: /mnt/storage1/RAD/RAD_FPGA/saved_models/hls/ubOpenV2_firefly/firmware/myproject-f421570e.so
+  2000 calls in 3.90 s  (1951.4 us/call)
+  CPU active power : 99.17 W  (both sockets, RAPL)
+  CPU draw increase: +33.86 W over idle
+
+============================================================
+FPGA active power during host run ...
+  Host run completed in 259.6 s
+  xbutil samples collected: 325
+  Utilized throughput: 18508.8 predictions/s  (54.03 us/sample)
+  FPGA active power : 26.17 W  (min 26.00, max 26.47)
+  FPGA draw increase: -0.09 W over idle
+
+============================================================
+Power summary
+============================================================
+Platform                         Idle (W)   Active (W)  Delta (W)
+-----------------------------------------------------------------
+CPU (Intel Xeon Gold 6226, 2 skt)      65.31        99.17      33.86
+FPGA (Xilinx Alveo U250)            26.26        26.17      -0.09
+
+============================================================
+GPU power -- measure on the GPU server with:
+  # Idle baseline (board quiescent):
+  nvidia-smi --query-gpu=power.draw --format=csv,noheader,nounits
+
+  # Active -- poll every 500 ms while inference runs in another terminal:
+  nvidia-smi --query-gpu=power.draw --format=csv,noheader,nounits \
+             --loop-ms=500 | tee gpu_power.log
+
+  # Summarise the log (mean/min/max in Watts):
+  python -c "import numpy as np; w = np.loadtxt('gpu_power.log'); print('mean {:.1f} W  min {:.1f}  max {:.1f}'.format(w.mean(), w.min(), w.max()))"
+============================================================
+
+
+(/home/sc5303/keras_v2) sc5303@jupyter-sc5303--52-41-44:~/dune_data/RAD/E2E4RAD/documents$ python -c "import numpy as np; w = np.loadtxt('gpu_power.log'); print('mean {:.1f} W  min {:.1f}  max {:.1f}'.format(w.mean(), w.min(), w.max()))"
+mean 105.3 W  min 80.5  max 182.9
