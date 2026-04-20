@@ -1,9 +1,9 @@
 """plot_performance.py
 
-Generate efficiency-purity curves for fig:performanceNue and fig:performanceBNB.
+Generate efficiency vs mis-id rate curves for fig:performanceNue and fig:performanceBNB.
 
-Efficiency = TP / (TP + FN) = selected_sig / all_sig   (= recall)
-Purity     = TP / (TP + FP) = selected_sig / all_selected (= precision)
+Efficiency  = TP / (TP + FN) = selected_sig / all_sig        (= recall)
+Mis-id rate = FP / (TP + FP) = selected_bg  / all_selected   (= 1 - precision)
 
 Usage (with FPGA scores available):
     python plot_performance.py
@@ -46,11 +46,12 @@ SCORE_DEFS = [
 ]
 
 
-def efficiency_purity_curve(scores_bg, scores_sig):
+def efficiency_misid_curve(scores_bg, scores_sig):
     labels = np.concatenate([np.ones(len(scores_sig)), np.zeros(len(scores_bg))])
     scores = np.concatenate([scores_sig, scores_bg])
     precision, recall, _ = precision_recall_curve(labels, scores)
-    return recall, precision, auc(recall, precision)
+    misid = 1.0 - precision
+    return recall, misid, auc(recall, misid)
 
 
 def plot_signal(df, out_path, sig_label, sig_name, score_cols, legend_labels):
@@ -69,14 +70,14 @@ def plot_signal(df, out_path, sig_label, sig_name, score_cols, legend_labels):
         if len(sig_scores) == 0 or len(bg_scores) == 0:
             print(f"  Skipping {col}: no data")
             continue
-        eff, pur, area = efficiency_purity_curve(bg_scores, sig_scores)
-        ax.plot(eff, pur, label=f"{lbl}  (AUC={area:.3f})",
+        eff, misid, area = efficiency_misid_curve(bg_scores, sig_scores)
+        ax.plot(eff, misid, label=f"{lbl}  (AUC={area:.3f})",
                 linewidth=1.8, color=colors[i % len(colors)])
         print(f"  {lbl}: AUC = {area:.4f}")
 
-    ax.set_xlabel("Efficiency", fontsize=12)
-    ax.set_ylabel("Purity",     fontsize=12)
-    ax.set_title(f"Efficiency–Purity: {sig_name}", fontsize=13)
+    ax.set_xlabel("Efficiency",   fontsize=12)
+    ax.set_ylabel("Mis-id Rate",  fontsize=12)
+    ax.set_title(f"Efficiency–Mis-id Rate: {sig_name}", fontsize=13)
     ax.legend(fontsize=9)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
