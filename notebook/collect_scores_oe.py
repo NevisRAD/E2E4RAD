@@ -3,15 +3,19 @@
 Collect anomaly scores from the combined OE model (train_student_oe.py).
 
 Outputs (in SCORES_DIR):
-  scores.csv            — combined table:
-                            0 = background (held-out test set)
-                            1 = signal BNB  (νμ CC from inclusive BNB)
-                            2 = signal NUE  (pure νe)
-                          columns: label | raw_adc_sum | norm_adc_sum |
-                                   teacher_score | student_score
-  test_inputs_bg.npy   — normalised bg test inputs
-  test_inputs_bnb.npy  — normalised BNB sig inputs
-  test_inputs_nue.npy  — normalised NUE sig inputs
+  scores.csv              — combined table:
+                              0 = background (held-out test set)
+                              1 = CC nu_mu  (BNB, is_cc=1, |nu_pdg|=14)
+                              2 = CC nu_e   (BNB CC nue + nue_WithWire)
+                              3 = NC nu_mu  (BNB, is_cc=0, |nu_pdg|=14)
+                              4 = NC nu_e   (BNB, is_cc=0, |nu_pdg|=12)
+                            columns: label | raw_adc_sum | norm_adc_sum |
+                                     teacher_score | student_score
+  test_inputs_bg.npy      — normalised bg test inputs
+  test_inputs_cc_numu.npy — normalised CC numu inputs
+  test_inputs_cc_nue.npy  — normalised CC nue inputs
+  test_inputs_nc_numu.npy — normalised NC numu inputs
+  test_inputs_nc_nue.npy  — normalised NC nue inputs
 
 Teacher and student were trained simultaneously in train_student_oe.py.
 Norm params and model weights are loaded from combined_model/.
@@ -37,12 +41,14 @@ from models_neutrino import FireflyT_ubV2_64_tight, Firefly_uBV2_64
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-BASE_DIR      = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
-BG_FILE       = f"{BASE_DIR}/ubOpen/neutrino_plane2_bg.h5"
-SIG_BNB_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_bnb.h5"
-SIG_NUE_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_nue.h5"
-MODEL_DIR     = f"{BASE_DIR}/anomaly_model/student_qkeras"
-SCORES_DIR    = f"{MODEL_DIR}/rad_scores"
+BASE_DIR         = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
+BG_FILE          = f"{BASE_DIR}/ubOpen/neutrino_plane2_bg.h5"
+SIG_CC_NUMU_FILE = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_cc_numu.h5"
+SIG_CC_NUE_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_cc_nue.h5"
+SIG_NC_NUMU_FILE = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_nc_numu.h5"
+SIG_NC_NUE_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_nc_nue.h5"
+MODEL_DIR        = f"{BASE_DIR}/anomaly_model/student_qkeras"
+SCORES_DIR       = f"{MODEL_DIR}/rad_scores"
 
 TEST_SPLIT    = 0.20   # must match train_student_oe.py
 MIN_HITS      = 50
@@ -89,7 +95,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
     teacher.load_weights(os.path.join(tmpdir, "model.weights.h5"))
 print("  Teacher loaded.")
 
-print("Loading student (Firefly_uBV2_64_stud, OE)...")
+print("Loading student (Firefly_uBV2_64, OE)...")
 student = Firefly_uBV2_64(INPUT_SHAPE).get_model()
 student.compile(optimizer="adam", loss="mae")
 with tempfile.TemporaryDirectory() as tmpdir:
@@ -182,32 +188,39 @@ gc.collect()
 
 
 # ─────────────────────────────────────────────
-# SIGNAL — BNB (label=1) and NUE (label=2)
+# SIGNAL — four categories
+#   1 = CC nu_mu   (BNB)
+#   2 = CC nu_e    (BNB CC nue + nue_WithWire)
+#   3 = NC nu_mu   (BNB)
+#   4 = NC nu_e    (BNB)
 # ─────────────────────────────────────────────
-df_bnb = score_dataset(SIG_BNB_FILE, label=1, hls_npy_name="test_inputs_bnb.npy")
-df_nue = score_dataset(SIG_NUE_FILE, label=2, hls_npy_name="test_inputs_nue.npy")
+df_cc_numu = score_dataset(SIG_CC_NUMU_FILE, label=1, hls_npy_name="test_inputs_cc_numu.npy")
+df_cc_nue  = score_dataset(SIG_CC_NUE_FILE,  label=2, hls_npy_name="test_inputs_cc_nue.npy")
+df_nc_numu = score_dataset(SIG_NC_NUMU_FILE, label=3, hls_npy_name="test_inputs_nc_numu.npy")
+df_nc_nue  = score_dataset(SIG_NC_NUE_FILE,  label=4, hls_npy_name="test_inputs_nc_nue.npy")
 
 
 # ─────────────────────────────────────────────
 # BUILD SCORES TABLE
 # ─────────────────────────────────────────────
 print("\nBuilding scores table...")
-df = pd.concat([df_bg, df_bnb, df_nue], ignore_index=True)
+df = pd.concat([df_bg, df_cc_numu, df_cc_nue, df_nc_numu, df_nc_nue], ignore_index=True)
 
 out_csv = f"{SCORES_DIR}/scores.csv"
 df.to_csv(out_csv, index=False)
 
 cols        = ["raw_adc_sum", "norm_adc_sum", "teacher_score", "student_score"]
-label_names = {0: "bg", 1: "sig_bnb", 2: "sig_nue"}
+label_names = {0: "bg", 1: "cc_numu", 2: "cc_nue", 3: "nc_numu", 4: "nc_nue"}
 
 print(f"\nScores saved → {out_csv}")
-print(f"  Rows: {len(df_bg)} bg + {len(df_bnb)} sig_bnb + {len(df_nue)} sig_nue = {len(df)} total")
+print(f"  Rows: {len(df_bg)} bg + {len(df_cc_numu)} cc_numu + {len(df_cc_nue)} cc_nue "
+      f"+ {len(df_nc_numu)} nc_numu + {len(df_nc_nue)} nc_nue = {len(df)} total")
 print("\nPer-class means:")
 print(df.groupby("label")[cols].mean().rename(index=label_names).to_string())
 
 means = df.groupby("label").mean(numeric_only=True)
 print("\nSig/BG mean ratio:")
-for lbl, name in [(1, "sig_bnb"), (2, "sig_nue")]:
+for lbl, name in [(1, "cc_numu"), (2, "cc_nue"), (3, "nc_numu"), (4, "nc_nue")]:
     print(f"  {name}:")
     for col in cols:
         ratio = means.loc[lbl, col] / max(means.loc[0, col], 1e-9)

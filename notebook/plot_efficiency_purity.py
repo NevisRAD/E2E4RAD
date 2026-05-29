@@ -5,10 +5,17 @@ Plot efficiency-purity curves for signal selection.
   Efficiency = TP / (TP + FN) = selected_sig / all_sig
   Purity     = TP / (TP + FP) = selected_sig / all_selected
 
+Signal labels in scores.csv:
+  0 = background
+  1 = CC nu_mu  (BNB)
+  2 = CC nu_e   (BNB CC nue + nue_WithWire)
+  3 = NC nu_mu  (BNB)
+  4 = NC nu_e   (BNB)
+
 Usage — model comparison:
   python plot_efficiency_purity.py \\
       --csv /path/to/rad_scores/scores.csv \\
-      --output /path/to/rad_scores/efficiency_purity_models.png
+      --output /path/to/rad_scores/efficiency_purity
 
   Default column auto-detection skips 'entry' and 'label', so it will
   plot raw_adc_sum, norm_adc_sum, teacher_score, student_score
@@ -21,7 +28,7 @@ Usage — combined two-panel plot:
       --cols teacher_score student_score \\
       --labels "Teacher (MSE)" "Student" \\
       --title  "Plane 2" --title2 "Plane 0" \\
-      --output rad_scores/eff_purity_combined.png
+      --output rad_scores/eff_purity_combined
 """
 
 import argparse
@@ -35,17 +42,25 @@ from sklearn.metrics import precision_recall_curve, auc
 # DEFAULTS (used when run without arguments)
 # ─────────────────────────────────────────────
 BASE_DIR       = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
-DEFAULT_CSV    = f"{BASE_DIR}/anomaly_model/rad_scores/scores.csv"
-DEFAULT_OUTPUT = f"{BASE_DIR}/anomaly_model/rad_scores/efficiency_purity"
+DEFAULT_CSV    = f"{BASE_DIR}/anomaly_model/student_qkeras/rad_scores/scores.csv"
+DEFAULT_OUTPUT = f"{BASE_DIR}/anomaly_model/student_qkeras/rad_scores/efficiency_purity"
 
 # Friendly display names for the auto-detected columns in scores.csv
 COLUMN_LABELS = {
-    'raw_adc_sum':      'Raw ADC sum',
-    'norm_adc_sum':     'Normalized ADC sum',
-    'teacher_score':    'FireflyT (teacher MSE)',
-    'student_score':    'Firefly_uBV2_64 (student)',
+    'raw_adc_sum':       'Raw ADC sum',
+    'norm_adc_sum':      'Normalized ADC sum',
+    'teacher_score':     'FireflyT (teacher MSE)',
+    'student_score':     'Firefly_uBV2_64 (student)',
     'student_hls_score': 'Firefly_uBV2_64 HLS',
 }
+
+# Signal categories: (label_int, filename_suffix, display_title)
+SIGNAL_CATEGORIES = [
+    (1, "cc_numu", "CC νμ"),
+    (2, "cc_nue",  "CC νe"),
+    (3, "nc_numu", "NC νμ"),
+    (4, "nc_nue",  "NC νe"),
+]
 
 
 # ─────────────────────────────────────────────
@@ -123,8 +138,7 @@ def main():
     parser.add_argument('--csv',    default=DEFAULT_CSV,    help='Path to scores CSV (must have "label" column)')
     parser.add_argument('--csv2',   default=None,           help='Optional second CSV for a combined two-panel plot')
     parser.add_argument('--output', default=DEFAULT_OUTPUT,
-                        help='Output path prefix (suffix _bnb.png / _nue.png appended automatically, '
-                             'or full path if it ends with .png)')
+                        help='Output path prefix (category suffix + .png appended automatically)')
     parser.add_argument('--cols',   nargs='+', default=None, help='Score columns to plot (default: all except entry/label)')
     parser.add_argument('--labels', nargs='+', default=None, help='Legend labels for each curve (default: friendly column names)')
     parser.add_argument('--title',  default='Efficiency vs Purity', help='Base plot title')
@@ -161,27 +175,23 @@ def main():
 
     title2 = args.title2 or (args.title + " (2)" if df2 is not None else None)
 
-    # Derive output paths: if user gave a .png path use it as-is for BNB and
-    # insert _nue before the extension for NUE; otherwise treat as prefix.
-    out = args.output
-    if out.endswith('.png'):
-        out_bnb = out.replace('.png', '_bnb.png')
-        out_nue = out.replace('.png', '_nue.png')
-    else:
-        out_bnb = out + '_bnb.png'
-        out_nue = out + '_nue.png'
+    # Output path prefix: strip trailing .png if user accidentally included it
+    out_prefix = args.output
+    if out_prefix.endswith('.png'):
+        out_prefix = out_prefix[:-4]
 
     print(f"Curves ({len(score_cols)}): {list(zip(score_cols, legend_labels))}")
 
-    print("\n=== BNB signal (label=1) ===")
-    plot_curves(df, score_cols, legend_labels, out_bnb,
-                f"{args.title} — BNB (νμ CC)",
-                sig_label=1, df2=df2, title2=title2)
-
-    print("\n=== NUE signal (label=2) ===")
-    plot_curves(df, score_cols, legend_labels, out_nue,
-                f"{args.title} — NUE (νe)",
-                sig_label=2, df2=df2, title2=title2)
+    for sig_label, suffix, sig_title in SIGNAL_CATEGORIES:
+        present = (df['label'] == sig_label).sum()
+        if present == 0:
+            print(f"\n=== Skipping {sig_title} (label={sig_label}) — no entries in CSV ===")
+            continue
+        out_path = f"{out_prefix}_{suffix}.png"
+        print(f"\n=== {sig_title} signal (label={sig_label}) ===")
+        plot_curves(df, score_cols, legend_labels, out_path,
+                    f"{args.title} — {sig_title}",
+                    sig_label=sig_label, df2=df2, title2=title2)
 
     print("Done!")
 
