@@ -1,10 +1,9 @@
 % hls4ml
-@software{fastml_hls4ml,
+@misc{fastml_hls4ml,
   author       = {{FastML Team}},
   title        = {fastmachinelearning/hls4ml},
   year         = 2025,
-  publisher    = {Zenodo},
-  version      = {v1.3.0},
+  howpublished = {Zenodo [Software], version v1.3.0},
   doi          = {10.5281/zenodo.1201549},
   url          = {https://github.com/fastmachinelearning/hls4ml}
 }
@@ -23,6 +22,8 @@
     year = "2018"
 }
 @article{Schulte:2025mai,
+      journal={arXiv [Preprint]},
+      doi={10.48550/arXiv.2512.01463},
     author = "Schulte, Jan-Frederik and others",
     title = "{hls4ml: A Flexible, Open-Source Platform for Deep Learning Acceleration on Reconfigurable Hardware}",
     eprint = "2512.01463",
@@ -75,7 +76,9 @@
 
 
 % AD4LArTPC
-@misc{chung2025realtimeanomalydetectionliquid,
+@article{chung2025realtimeanomalydetectionliquid,
+      journal={arXiv [Preprint]},
+      doi={10.48550/arXiv.2509.21817},
       title={Real-time Anomaly Detection for Liquid Argon Time Projection Chambers}, 
       author={Seokju Chung and Jack Cleeve and Akshay Malige and Georgia Karagiorgi and Lino Gerlach and Adrian A. Pol and Isobel Ojalvo},
       year={2025},
@@ -84,17 +87,22 @@
       primaryClass={hep-ex},
       url={https://arxiv.org/abs/2509.21817}, 
 }
-@article{2963228,
+@techreport{Novello:2025,
     author = "Novello, Eric",
-    collaboration = "DUNE",
-    title = "{Anomaly Detection in DUNE FD LArTPC Readouts}",
-    reportNumber = "FERMILAB-PUB-25-0505-STUDENT"
+    title = "{Real-Time Anomaly Detection in DUNE Raw Data}",
+    institution = "Fermi National Accelerator Laboratory",
+    type = "SULI Internship Report",
+    number = "FERMILAB-PUB-25-0505-STUDENT",
+    year = "2025",
+    url = "https://lss.fnal.gov/archive/2025/pub/fermilab-pub-25-0505-student.pdf"
 }
 
 
 % CICADA
-@misc{gerlach2025evaluationnovelfastmachine,
-      title={Evaluation of Novel Fast Machine Learning Algorithms for Knowledge-Distillation-Based Anomaly Detection at CMS}, 
+@article{gerlach2025evaluationnovelfastmachine,
+      journal={arXiv [Preprint]},
+      doi={10.48550/arXiv.2510.15672},
+      title={Evaluation of Novel Fast Machine Learning Algorithms for Knowledge-Distillation-Based Anomaly Detection at {CMS}}, 
       author={Lino Gerlach and Elliott Kauffman and Abhishikth Mallampalli},
       year={2025},
       eprint={2510.15672},
@@ -114,8 +122,10 @@
 
 
 % SparsePIX
-@misc{tsoi2025sparsepixelsefficientconvolutionsparse,
-      title={SparsePixels: Efficient Convolution for Sparse Data on FPGAs}, 
+@article{tsoi2025sparsepixelsefficientconvolutionsparse,
+      journal={arXiv [Preprint]},
+      doi={10.48550/arXiv.2512.06208},
+      title={{SparsePixels}: Efficient Convolution for Sparse Data on {FPGAs}}, 
       author={Ho Fung Tsoi and Dylan Rankin and Vladimir Loncar and Philip Harris},
       year={2025},
       eprint={2512.06208},
@@ -151,6 +161,8 @@ abstract = {Recent results at the Large Hadron Collider (LHC) have   pointed to 
 }
 
 @article{hinton2015distillingknowledgeneuralnetwork,
+      journal={arXiv [Preprint]},
+      doi={10.48550/arXiv.1503.02531},
       title={Distilling the Knowledge in a Neural Network}, 
       author={Geoffrey Hinton and Oriol Vinyals and Jeff Dean},
       year={2015},
@@ -177,6 +189,8 @@ abstract = {In this paper we investigate the use of the area under the receiver 
 
 
 @article{bartoldus2022innovationstriggerdataacquisition,
+      journal={arXiv [Preprint]},
+      doi={10.48550/arXiv.2203.07620},
       title={Innovations in trigger and data acquisition systems for next-generation physics facilities}, 
       author={Rainer Bartoldus and Catrin Bernius and David W. Miller},
       year={2022},
@@ -194,11 +208,48 @@ abstract = {In this paper we investigate the use of the area under the receiver 
   howpublished   = {Available at \url{https://docs.amd.com/r/en-US/ug1289-u200-u250-reconfig-accel}}
 }
 
-@misc{OpenSamples,
+@article{Cerati:2023,
+  author = {Cerati, Giuseppe and {for the MicroBooNE Collaboration}},
+  title = {{MicroBooNE} Public Data Sets: a Collaborative Tool for {LArTPC} Software Development},
+  journal = {EPJ Web Conf.},
+  volume = {295},
+  pages = {08012},
+  year = {2024},
+  doi = {10.1051/epjconf/202429508012}
+}
+
+@misc{MicroBooNE:InclusiveWire,
   author = {{MicroBooNE Collaboration}},
-  title = {MicroBooNE open samples},
-  howpublished = {\url{https://github.com/uboone/OpenSamples}},
-  year = {2023}
+  title = {{MicroBooNE BNB Inclusive Overlay Sample (With Wire Info)}},
+  howpublished = {Zenodo},
+  year = {2022},
+  doi = {10.5281/zenodo.7262009}
+}
+
+@misc{MicroBooNE:NueWire,
+  author = {{MicroBooNE Collaboration}},
+  title = {{MicroBooNE BNB Electron Neutrino Overlay Sample (With Wire Info)}},
+  howpublished = {Zenodo},
+  year = {2022},
+  doi = {10.5281/zenodo.7262140}
+}
+
+@inproceedings{Hendrycks:2019oe,
+  author = {Hendrycks, Dan and Mazeika, Mantas and Dietterich, Thomas},
+  title = {Deep Anomaly Detection with Outlier Exposure},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year = {2019},
+  doi = {10.48550/arXiv.1812.04606}
+}
+
+@article{Coelho:2021qkeras,
+  author = {Coelho, Claudionor N. and Kuusela, Aki and Li, Shan and Zhuang, Hao and Ngadiuba, Jennifer and Aarrestad, Thea Klaeboe and others},
+  title = {Automatic heterogeneous quantization of deep neural networks for low-latency inference on the edge for particle detectors},
+  journal = {Nat. Mach. Intell.},
+  volume = {3},
+  pages = {675--686},
+  year = {2021},
+  doi = {10.1038/s42256-021-00356-5}
 }
 
 @article{Abi_2020,
@@ -227,6 +278,8 @@ abstract = {The preponderance of matter over antimatter in the early universe, t
 }
 
 @article{MicroBooNE:2015bmn,
+      journal={arXiv [Preprint]},
+      doi={10.48550/arXiv.1503.01520},
     author = "Acciarri, R. and others",
     collaboration = "MicroBooNE, LAr1-ND, ICARUS-WA104",
     title = "{A Proposal for a Three Detector Short-Baseline Neutrino Oscillation Program in the Fermilab Booster Neutrino Beam}",
@@ -275,6 +328,7 @@ abstract = {The preponderance of matter over antimatter in the early universe, t
       year          = "2024",
       url           = "https://cds.cern.ch/record/2917884",
       type          = "CMS Detector Performance Summary",
+      institution   = "CERN",
       number        = "CMS-DP-2024-121",
 }
 
@@ -286,7 +340,6 @@ abstract = {The preponderance of matter over antimatter in the early universe, t
 	url = {https://iopscience.iop.org/article/10.1088/1748-0221/12/02/P02017},
 	doi = {10.1088/1748-0221/12/02/p02017},
 	abstract = {This paper describes the design and construction of the MicroBooNE liquid argon time projection chamber and associated systems. MicroBooNE is the ﬁrst phase of the Short Baseline Neutrino program, located at Fermilab, and will utilize the capabilities of liquid argon detectors to examine a rich assortment of physics topics. In this document details of design speciﬁcations, assembly procedures, and acceptance tests are reported.},
-	language = {en},
 	number = {02},
 	urldate = {2025-07-21},
 	journal = {Journal of Instrumentation},

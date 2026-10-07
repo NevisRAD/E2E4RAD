@@ -1,58 +1,84 @@
-\documentclass[a4paper,11pt]{article}
-\usepackage{jinstpub} % for details on the use of the package, please see the JINST-author-manual
-\usepackage{lineno}
-\usepackage{subcaption}
-\usepackage{multirow}
+%%% Frontiers in Physics submission (High-Energy and Astroparticle Physics),
+%%% Research Topic "Deep Learning for Event Reconstruction in Neutrino Experiments".
+%%% Built on the Frontiers LaTeX template v3.4 (frontiersinFPHY_FAMS class: numbered, square-bracket citations).
+%%% Upload: this .tex, the PDF, biblio.bib, and each figure in plots/frontiers/ (TIFF, 300 dpi) individually.
+%%% Lines marked "% AUTHOR CHECK" need confirmation before submission.
+
+\documentclass[utf8]{frontiersinFPHY_FAMS}
+\setcitestyle{square}
+
+\usepackage{url,hyperref,lineno,microtype,subcaption,multirow,booktabs}
+\usepackage[onehalfspacing]{setspace}
 
 \linenumbers
 
-% Note to self for consistent language
-% image, network, Student, Teacher, anomaly score, Knowledge Distillation (KD)
+% Consistent terms: image, Teacher, Student, anomaly score, outlier exposure (OE), mis-ID rate
 
-\title{An end-to-end framework for real-time anomaly detection in charge-based neutrino detectors}
-
-\author[a,*]{S.~Chung,}
-\author[a]{J.~Cleeve,}
-\author[a]{G.~Karagiorgi,}
-\affiliation[a]{Columbia University,
-New York, NY, 10027, USA}
-
-% E-mail addresses: only for the corresponding author
-\emailAdd{seokju.chung@columbia.edu}
-
-\abstract{An end-to-end, real-time anomaly detection framework for charge-based neutrino detectors is presented, targeting application in future experiments such as the Deep Underground Neutrino Experiment. This framework uses a large autoencoder for anomaly detection; the autoencoder is distilled and converted using hls4ml for deployment on field-programmable gate arrays. When trained on real cosmic data, the framework is able to distinguish simulated charged-current electron-neutrino interactions. Hardware resource consumption and latency are reported for the major stages of this framework. Project code is publicly available at \href{placeholder}{GITHUB REPO}.}
-
-\keywords{Neutrino detectors; Trigger algorithms; Trigger concepts and systems (hardware and software)}
-
-% \arxivnumber{2509.21817} % Only if you have one
+\def\keyFont{\fontsize{8}{11}\helveticabold }
+\def\firstAuthorLast{Chung {et~al.}}
+\def\Authors{Seokju Chung\,$^{1,*}$, Jack Cleeve\,$^{1}$ and Georgia Karagiorgi\,$^{1}$}
+% AUTHOR CHECK: department/laboratory for each author (e.g. Department of Physics or Nevis Laboratories).
+\def\Address{$^{1}$Department of Physics, Columbia University, New York, NY, United States}
+\def\corrAuthor{Seokju Chung}
+% AUTHOR CHECK: full postal address of the corresponding author (street and zip code are required).
+\def\corrEmail{seokju.chung@columbia.edu}
 
 \begin{document}
+\onecolumn
+\firstpage{1}
+
+\title[Anomaly Detection for Neutrino Detectors]{An End-to-End Framework for Real-Time Anomaly Detection in Charge-Based Neutrino Detectors}
+
+\author[\firstAuthorLast ]{\Authors}
+\address{}
+\correspondance{}
+\extraAuth{}
+
 \maketitle
-\flushbottom
+
+\begin{abstract}
+\section{}
+Next-generation liquid argon neutrino detectors will record data at rates far beyond what can be stored, so the decision to keep or discard data must be made in real time, often for signals that are poorly modeled or not anticipated at all. We present FIREFLY, an end-to-end framework for real-time anomaly detection on charge images from liquid argon time projection chambers, carried from training on detector data through to inference on a field-programmable gate array. A convolutional autoencoder (Teacher) is trained to reconstruct cosmic-ray images from real MicroBooNE collection-plane data, with a small sample of simulated electron-neutrino interactions used as outlier exposure. Its reconstruction error is distilled into a quantized convolutional network (Student) with 897 parameters, 66 times fewer than the Teacher, which is converted to firmware with hls4ml and deployed on a Xilinx Alveo U250 card. On held-out samples, the Teacher selects 72\% of charged-current electron-neutrino interactions at a cosmic-ray acceptance of 1\%, compared with 23\% for a selection on the total collected charge. The FPGA-deployed Student selects 55\%, reproducing the software Student to within 0.001 in the area under the receiver operating characteristic curve. Neutrino interactions with muon-like topologies, which resemble the cosmic-ray training sample, are only weakly separated. The Student uses 17\% of the digital signal processing slices and 11\% of the look-up tables of one super logic region and processes one $64\times64$ image every 43~\textmu s at the achieved 285~MHz kernel clock, or 47.6~\textmu s end to end including host transfers. We report the resource usage, latency and power of each stage, and discuss what is needed for deployment in running and future experiments.
+
+\tiny
+\keyFont{\section{Keywords:} anomaly detection, liquid argon time projection chamber, neutrino detector, real-time trigger, knowledge distillation, FPGA, hls4ml, autoencoder}
+\end{abstract}
 
 \input{sections/introduction}
 
-\input{sections/related_work}
-
 \input{sections/methods}
 
-\input{sections/performance}
+\input{sections/results}
 
-\input{sections/resource}
+\input{sections/discussion}
 
-\input{sections/conclusion}
+\section*{Conflict of Interest Statement}
+The authors declare that the research was conducted in the absence of any commercial or financial relationships that could be construed as a potential conflict of interest.
 
-%\appendix
-%\section{Model Architecture}
+\section*{Author Contributions}
+% AUTHOR CHECK: replace with the actual contributions (Frontiers uses CRediT roles; refer to authors by initials).
+SC: Conceptualization, Methodology, Software, Formal analysis, Investigation, Visualization, Writing -- original draft. JC: Software, Investigation, Writing -- review \& editing. GK: Conceptualization, Supervision, Funding acquisition, Writing -- review \& editing.
 
-\acknowledgments
-This work has been supported by the National Science Foundation under OAC-2209917. The authors thank Giuseppe Cerati for valuable help in utilizing the MicroBooNE Open Dataset. %We acknowledge the MicroBooNE Collaboration for making publicly available the data sets \href{https://zenodo.org/records/7262009}{[10.5281/zenodo.7262009]} employed in this work. We also acknowledge prior collaborating activities with the Computer Science Department at Columbia University (PI Luca Carloni).
+\section*{Funding}
+This work was supported by the National Science Foundation under award OAC-2209917.
 
-% \paragraph{Note added.} This is also a good position for notes added
-% after the paper has been written.
+\section*{Acknowledgments}
+The authors thank Giuseppe Cerati for valuable help with the MicroBooNE open data sets, and the MicroBooNE Collaboration for making these data sets publicly available.
+% AUTHOR CHECK: Frontiers asks that any earlier online version (e.g. an arXiv preprint) be mentioned here.
 
-% Bibliography
-\bibliographystyle{JHEP}
-\bibliography{biblio.bib}
+\section*{Generative AI Statement}
+% AUTHOR CHECK: Frontiers requires this statement. Edit it to describe accurately how generative AI was used.
+The authors declare that generative AI was used in the preparation of this manuscript. Claude Opus 5.5 (Anthropic, accessed through Claude Code) assisted with copy-editing, conversion to the journal template, and preparation of plotting scripts. All scientific content, analyses and numerical results were produced and verified by the authors, who take full responsibility for the manuscript.
+
+\section*{Data Availability Statement}
+The MicroBooNE open data sets analyzed in this study are available on Zenodo at \url{https://doi.org/10.5281/zenodo.7262009} (inclusive BNB sample) and \url{https://doi.org/10.5281/zenodo.7262140} (electron-neutrino sample). The code used for preprocessing, training, firmware generation and the figures in this article is available at \url{https://github.com/PLACEHOLDER/FIREFLY}. % AUTHOR CHECK: repository link, license, and per-image scores (data/scores_with_fpga.csv).
+
+\bibliographystyle{Frontiers-Vancouver}
+\bibliography{biblio}
+
+%%% Tables and figures are placed at the end of the manuscript, as requested in the Frontiers template.
+\input{sections/tables}
+
+\input{sections/figures}
 
 \end{document}
