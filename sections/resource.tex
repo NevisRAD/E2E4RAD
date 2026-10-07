@@ -1,0 +1,73 @@
+\section{Resource utilization and latency}
+\label{sec:resource}
+For each stage, we report resource utilization and inference latency on the test dataset, which consists of 16{,}358 cosmic interactions. These numbers should not be used as direct comparisons, since measurements were taken on different machines with different hardware specifications. In addition, per-inference overhead can play a significant role.
+
+GPU measurements were performed on an NVIDIA A100 node (20 GB VRAM) hosted on an HPC cluster. The CPU used to run the HLS Student is an Intel Xeon Gold 6226 running at 2.70 GHz. The FPGA is an Alveo U250 with the \texttt{xilinx\_u250\_gen3x16\_xdma\_shell\_4\_1} shell running at 500 MHz.
+
+Power consumption is reported in table~\ref{tab:power}. CPU power was measured using Intel RAPL energy counters integrated over the full inference run, summed across both sockets, and compared against a 10-second idle baseline. The FPGA board power was sampled via \texttt{xbutil} at 2 Hz during the host run. GPU power was sampled via \texttt{nvidia-smi} at 500 ms intervals during inference. No GPU idle baseline was recorded, so only the active power is reported. Notably, the FPGA board power is essentially unchanged between idle and inference ($\Delta < 1$~W), indicating that the HLS Student occupies too small a fraction of the Alveo's resources to produce a measurable dynamic power contribution; the board consumption is dominated by static power. Similarly, the GPU shows only a small increase ($+3$~W) between idle and active, but for a different reason: the A100 node is shared on an HPC cluster and its idle power already reflects background activity from the multi-user environment, leaving little headroom for the inference workload to increase it further.
+
+As shown in table~\ref{tab:model_sizes}, the sizes of the different models are summarized, and table~\ref{tab:utilization} reports hardware utilization from HLS synthesis. Per-input latency for the different models is given in table~\ref{tab:latencies}. GPU latencies are reported at batch size 1 (sequential, one sample at a time, comparable to single-CU FPGA operation) and batch size 512 (bulk throughput mode), measured on an NVIDIA A100 (20 GB) after warm-up; sequential GPU values are reported as mean $\pm$ std over 50 calls. Although the Student has far fewer parameters, the Teacher can be faster on GPU because it uses cuDNN-optimized \texttt{Conv2D} kernels, while the QKeras Student executes quantized operations with fixed-point emulation. CPU latency uses the \texttt{hls4ml}-generated C-simulation (\texttt{ap\_fixed} software emulation) on a single core of an Intel Xeon Gold 6226 at 2.70 GHz, reported as mean $\pm$ std over 2000 calls. FPGA latency is the end-to-end wall-clock value (including PCIe transfer) measured by the host application with a single compute unit. For reference, the pure-compute HLS synthesis estimate is 24.73~\textmu s (12{,}365 cycles at 500 MHz), making the remaining $\approx$29~\textmu s attributable to PCIe round-trip overhead. Although the CPU and FPGA provide multiple cores or compute units (CUs), all reported values are from a single unit only. For CPU and FPGA runs, throughput could be further improved by replicating the same network instance across multiple units, enabling parallelization. The DSP utilization of 16\% per super logic region (SLR) implies that up to 6 CU instances could be placed within a single SLR before DSP resources are exhausted. With 4 SLRs available on the Alveo U250, up to 24 CUs could theoretically be deployed in parallel, each processing a distinct sample simultaneously. In this configuration, the pure-compute throughput would reach $24.73~\text{\textmu s} / 24 \approx 1.03~\text{\textmu s}$ per sample.
+
+\begin{table}[h]
+    \centering
+    \caption{Platform power consumption during inference. CPU power is measured via Intel RAPL (both sockets). FPGA power is the board-level reading from \texttt{xbutil}; the negligible draw increase reflects the small resource footprint of the HLS Student. GPU power is the mean over 500 ms polling intervals for both idle and active measurements.}
+    \label{tab:power}
+    \begin{tabular}{llrrr}
+        \hline
+        Platform & Model & Idle [W] & Active [W] & $\Delta$ [W] \\
+        \hline
+        GPU (NVIDIA A100)          & Teacher / Python Student & 102  & 105 & $+$3 \\
+        CPU (Intel Xeon Gold 6226) & HLS Student (C-sim)      & 65   & 99  & $+$34 \\
+        FPGA (Xilinx Alveo U250)   & HLS Student              & 26.3 & 26.2 & $<$1 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Model sizes for Teacher, Python Student, and HLS Student. Weight size is computed as the raw fixed-precision weight storage (float32 for Teacher and Python Student; quantized fixed-point for HLS Student).}
+    \label{tab:model_sizes}
+    \begin{tabular}{lrr}
+        \hline
+        Model & Parameters & Weight size [KB] \\
+        \hline
+        Teacher (FireflyT-tight)    & 59{,}375 & 232 \\
+        Python Student (QKeras)     &      897 &   4 \\
+        HLS Student (fixed-point)   &      897 &   2 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Hardware utilization of the HLS Student kernel on the Xilinx Alveo U250, as reported by Vitis HLS synthesis. SLR utilization is given for a single super logic region.}
+    \label{tab:utilization}
+    \begin{tabular}{lrrr}
+        \hline
+        Resource & Used & Available total (\%) & Available SLR (\%) \\
+        \hline
+        BRAM\_18K &    51 &  5{,}376 ($<$1) & 1{,}344 (3) \\
+        DSP       &   522 & 12{,}288 (4)    & 3{,}072 (16) \\
+        FF        & 26{,}189 & 3{,}456{,}000 ($<$1) & 864{,}000 (3) \\
+        LUT       & 49{,}625 & 1{,}728{,}000 (2)    & 432{,}000 (11) \\
+        URAM      &     0 &  1{,}280 (0)    &     320 (0) \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Per-input inference latency for each model and platform (GPU batch size 1 and 512, single-core C-sim CPU, and single-CU end-to-end FPGA).}
+    \label{tab:latencies}
+    \begin{tabular}{llrr}
+        \hline
+        \multirow{2}{*}{Model} & \multirow{2}{*}{Platform} & \multicolumn{2}{c}{Per-input latency [\textmu s]} \\
+        & & batch = 1 & batch = 512 \\
+        \hline
+        Teacher (FireflyT-tight)  & GPU (NVIDIA A100)           & $10{,}274 \pm 1{,}471$ & 28.8 \\
+        Python Student (QKeras)   & GPU (NVIDIA A100)           & $27{,}020 \pm 6{,}398$ & 50.6 \\
+        HLS Student (C-sim)       & CPU (Intel Xeon Gold 6226) & 1{,}874 $\pm$ 231 & \\
+        HLS Student               & FPGA (Xilinx Alveo U250)    & 53.49 & \\
+        \hline
+    \end{tabular}
+\end{table}
