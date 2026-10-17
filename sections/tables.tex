@@ -2,7 +2,7 @@
 
 \begin{table}[h!]
     \centering
-    \caption{Layer structure of the Teacher and Student networks. Conv: two-dimensional convolution; AvgPool: $2\times2$ average pooling; ConvT: transposed convolution with stride 2; GAP/GMP: global average/max pooling. All hidden layers use ReLU activations; the Teacher and Student outputs also pass through a ReLU. Student convolutions have no bias terms; batch normalization in the first Student dense layer is folded into its weights.}
+    \caption{Layer structure of the Teacher and Student networks. Conv: two-dimensional convolution; AvgPool: $2\times2$ average pooling; ConvT: transposed convolution with stride 2; GAP/GMP: global average/max pooling. All hidden layers use ReLU activations; the Teacher and Student outputs also pass through a ReLU. Student convolutions use $3\times3$ kernels with stride 1 and `same' padding and have no bias terms; batch normalization in the first Student dense layer is folded into its weights. Where two values are given, they refer to Student-S / Student-L.}
     \label{tab:architecture}
     \begin{tabular}{lll}
         \toprule
@@ -19,12 +19,13 @@
           & ConvT $3\times3$, 30 filters & $32\times32\times30$ \\
           & ConvT $3\times3$, 1 filter & $64\times64\times1$ \\
         \midrule
-        \multirow{6}{*}{\shortstack[l]{Student\\(897 parameters)}}
-          & QConv $4\times4$, stride 4, 4 filters & $16\times16\times4$ \\
-          & QConv $4\times4$, stride 2, 4 filters & $8\times8\times4$ \\
-          & QConv $3\times3$, stride 1, 8 filters & $8\times8\times8$ \\
-          & GAP and GMP, concatenated & 16 \\
-          & QDense, 16 units (8-bit weights) & 16 \\
+        \multirow{7}{*}{\shortstack[l]{Student-S / Student-L\\(1{,}614 / 3{,}530 parameters)}}
+          & QConv $3\times3$, 4 / 6 filters + AvgPool & $32\times32\times(4/6)$ \\
+          & QConv $3\times3$, 6 / 9 filters + AvgPool & $16\times16\times(6/9)$ \\
+          & QConv $3\times3$, 8 / 12 filters + AvgPool & $8\times8\times(8/12)$ \\
+          & QConv $3\times3$, 8 / 12 filters + AvgPool & $4\times4\times(8/12)$ \\
+          & GAP and GMP, concatenated & 16 / 24 \\
+          & QDense, 16 / 24 units & 16 / 24 \\
           & Dense, 1 unit & 1 \\
         \bottomrule
     \end{tabular}
@@ -38,84 +39,101 @@
         \toprule
         Signal & Score & ROC AUC & Eff.--mis-ID AUC & $\varepsilon_{10\%}$ & $\varepsilon_{1\%}$ & $\varepsilon_{0.1\%}$ \\
         \midrule
-        \multirow{5}{*}{$\nu_e$ CC}
+        \multirow{7}{*}{$\nu_e$ CC}
           & Raw ADC sum        & 0.834 & 0.232 & $58.1\pm0.5$ & $23.3\pm0.4$ & $1.0\pm0.1$ \\
           & Normalized ADC sum & 0.842 & 0.210 & $61.2\pm0.5$ & $27.5\pm0.5$ & $5.8\pm0.2$ \\
           & Teacher            & 0.953 & 0.055 & $88.3\pm0.3$ & $72.3\pm0.5$ & $43.6\pm0.5$ \\
-          & Python Student     & 0.937 & 0.083 & $83.6\pm0.4$ & $55.3\pm0.5$ & $28.1\pm0.5$ \\
-          & FPGA Student       & 0.936 & 0.084 & $83.4\pm0.4$ & $55.4\pm0.5$ & $27.8\pm0.5$ \\
+          & Student-S, Python  & 0.962 & 0.048 & $90.3\pm0.3$ & $73.1\pm0.5$ & $43.4\pm0.5$ \\
+          & Student-S, FPGA    & 0.962 & 0.048 & $90.3\pm0.3$ & $73.0\pm0.5$ & $43.4\pm0.5$ \\
+          & Student-L, Python  & 0.959 & 0.049 & $89.8\pm0.3$ & $73.7\pm0.4$ & $44.3\pm0.5$ \\
+          & Student-L, FPGA    & 0.959 & 0.049 & $89.7\pm0.3$ & $73.7\pm0.4$ & $44.5\pm0.5$ \\
         \midrule
-        \multirow{5}{*}{BNB}
+        \multirow{7}{*}{BNB}
           & Raw ADC sum        & 0.573 & 0.439 & $17.3\pm0.3$ & $2.3\pm0.1$ & $0.1\pm0.0$ \\
           & Normalized ADC sum & 0.632 & 0.377 & $23.5\pm0.3$ & $4.0\pm0.2$ & $0.4\pm0.0$ \\
           & Teacher            & 0.593 & 0.380 & $23.0\pm0.3$ & $9.4\pm0.2$ & $2.9\pm0.1$ \\
-          & Python Student     & 0.594 & 0.397 & $22.2\pm0.3$ & $4.8\pm0.2$ & $1.3\pm0.1$ \\
-          & FPGA Student       & 0.593 & 0.399 & $21.9\pm0.3$ & $4.8\pm0.2$ & $1.3\pm0.1$ \\
+          & Student-S, Python  & 0.607 & 0.366 & $25.5\pm0.4$ & $9.2\pm0.2$ & $2.7\pm0.1$ \\
+          & Student-S, FPGA    & 0.607 & 0.366 & $25.5\pm0.4$ & $9.1\pm0.2$ & $2.7\pm0.1$ \\
+          & Student-L, Python  & 0.598 & 0.372 & $24.5\pm0.3$ & $9.6\pm0.2$ & $2.7\pm0.1$ \\
+          & Student-L, FPGA    & 0.599 & 0.372 & $24.5\pm0.3$ & $9.7\pm0.2$ & $2.8\pm0.1$ \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 \begin{table}[h!]
     \centering
-    \caption{Model sizes. The weight size is the raw storage of all parameters: 32-bit floating point for the Teacher and the Python Student, and the fixed-point widths of the firmware for the HLS Student.}
+    \caption{Model sizes. The weight size is the raw storage of all parameters: 32-bit floating point for the Teacher and the Python Students, and the fixed-point widths of the firmware for the HLS Students, in which the batch normalization of the first dense layer is folded into its weights.}
     \label{tab:model_sizes}
     \begin{tabular}{lrr}
         \toprule
         Model & Parameters & Weight size [KiB] \\
         \midrule
         Teacher                   & 59{,}375 & 232 \\
-        Python Student (QKeras)   &      897 &   3.5 \\
-        HLS Student (fixed point) &      897 &   1.6 \\
+        Student-S, Python (QKeras)    & 1{,}614 &  6.3 \\
+        Student-S, HLS (fixed point)  & 1{,}614 &  3.0 \\
+        Student-L, Python (QKeras)    & 3{,}530 & 13.8 \\
+        Student-L, HLS (fixed point)  & 3{,}530 &  6.7 \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 \begin{table}[h!]
     \centering
-    \caption{Resource utilization of the Student kernel on the Xilinx Alveo U250 (one compute unit), as estimated by Vitis HLS 2023.1 synthesis. Percentages are given with respect to the full device and to one of its four super logic regions (SLRs). BRAM: block RAM; DSP: digital signal processing slice; FF: flip-flop; LUT: look-up table; URAM: UltraRAM.}
+    \caption{Resource utilization of the Student kernels on the Xilinx Alveo U250 (one compute unit each). Post-route values are taken from the Vivado utilization report of the kernel after implementation; HLS values are the Vitis HLS 2023.1 synthesis estimates. Percentages are given with respect to one of the four super logic regions (SLRs) of the device (1{,}344 BRAM18, i.e.\ 672 BRAM36, 3{,}072 DSP, 864{,}000 FF, 432{,}000 LUT and 320 URAM). The platform shell, which is not included, occupies a further 101{,}201 LUTs, 164{,}577 FFs, 166 BRAM36 and 7 DSPs. BRAM: block RAM, counted in 18-kb units; DSP: digital signal processing slice; FF: flip-flop; LUT: look-up table; URAM: UltraRAM.}
     \label{tab:utilization}
-    \begin{tabular}{lrrr}
+    \begin{tabular}{lrrrr}
         \toprule
-        Resource & Used & Available, device (\%) & Available, one SLR (\%) \\
+        & \multicolumn{2}{c}{Student-S} & \multicolumn{2}{c}{Student-L} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+        Resource & Post-route (\%) & HLS (\%) & Post-route (\%) & HLS (\%) \\
         \midrule
-        BRAM (18 kb) &    51 &  5{,}376 (1) & 1{,}344 (4) \\
-        DSP          &   522 & 12{,}288 (4)    & 3{,}072 (17) \\
-        FF           & 26{,}189 & 3{,}456{,}000 ($<$1) & 864{,}000 (3) \\
-        LUT          & 49{,}625 & 1{,}728{,}000 (3)    & 432{,}000 (11) \\
-        URAM         &     0 &  1{,}280 (0)    &     320 (0) \\
+        BRAM (18 kb) &       108 (8) &       151 (11) &       150 (11) &       211 (16) \\
+        DSP          &      348 (11) &       350 (11) &       527 (17) &       527 (17) \\
+        FF           & 32{,}711 (4) &  54{,}896 (6) &  44{,}367 (5) &  85{,}507 (10) \\
+        LUT          & 27{,}332 (6) &  67{,}047 (16) &  36{,}451 (8) &  90{,}057 (21) \\
+        URAM         &         4 (1) &          0 (0) &          6 (2) &          0 (0) \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 \begin{table}[h!]
     \centering
-    \caption{Per-image processing time for each model and platform. GPU values are given at batch size 1 (mean $\pm$ standard deviation over 50 calls) and as the per-image time at batch size 512. The CPU value is for the bit-accurate HLS C simulation on one core (mean $\pm$ standard deviation over 2000 calls). For the FPGA, the kernel latency follows from the HLS cycle count at the achieved 285~MHz clock, and the end-to-end value is the host wall-clock time per image for batches of 8192 images, including host--card transfers.}
+    \caption{Per-image processing time for each model and platform. GPU values are given at batch size 1 (mean $\pm$ standard deviation over 50 calls) and as the per-image time at batch size 512. The CPU values are for the bit-accurate HLS C simulation, run single-threaded (mean $\pm$ standard deviation over 2000 calls). For the FPGA, the kernel latency and initiation interval follow from the HLS cycle counts at the 300~MHz kernel clock, and the end-to-end value is the host wall-clock time per image for batches of 8192 images held in host memory, including host--card transfers (Section~\ref{sec:benchmarking}).}
     \label{tab:latencies}
     \begin{tabular}{llrr}
         \toprule
         \multirow{2}{*}{Model} & \multirow{2}{*}{Platform} & \multicolumn{2}{c}{Time per image [\textmu s]} \\
         & & Single image & Batched \\
         \midrule
-        Teacher                 & GPU (NVIDIA A100)          & $10{,}274 \pm 1{,}471$ & 28.8 \\
-        Python Student (QKeras) & GPU (NVIDIA A100)          & $27{,}020 \pm 6{,}398$ & 50.6 \\
-        HLS Student (C-sim)     & CPU (Intel Xeon Gold 6226) & $1{,}874 \pm 231$      & -- \\
-        HLS Student (kernel)    & FPGA (Xilinx Alveo U250)   & 43.3                   & 43.1 \\
-        HLS Student (end to end)& FPGA (Xilinx Alveo U250)   & --                     & 47.6 \\
+        Teacher                  & GPU (NVIDIA RTX PRO 4500)  & $3{,}483 \pm 16$   & 11.1 \\
+        Student-S, Python        & GPU (NVIDIA RTX PRO 4500)  & $9{,}614 \pm 22$   & 23.7 \\
+        Student-L, Python        & GPU (NVIDIA RTX PRO 4500)  & $9{,}657 \pm 281$  & 27.5 \\
+        Student-S, HLS C-sim     & CPU (AMD EPYC 9335)        & $6{,}381 \pm 67$   & -- \\
+        Student-L, HLS C-sim     & CPU (AMD EPYC 9335)        & $11{,}002 \pm 28$  & -- \\
+        Student-S/L, kernel      & FPGA (Xilinx Alveo U250)   & 43.6               & 43.6 \\
+        Student-S, end to end    & FPGA (Xilinx Alveo U250)   & --                 & 46.2 \\
+        Student-L, end to end    & FPGA (Xilinx Alveo U250)   & --                 & 46.2 \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 \begin{table}[h!]
     \centering
-    \caption{Power consumption during inference. CPU power is the package power of both sockets from Intel RAPL. FPGA power is the board power reported by \texttt{xbutil}; the kernel was active for only about 1\% of the measurement window (see text). GPU power is the mean (standard deviation) of \texttt{nvidia-smi} readings on a GPU shared with other users.}
+    \caption{Power consumption during inference, given as the mean (standard deviation) of the samples. GPU power is the board power from \texttt{nvidia-smi} during sustained inference at batch size 512. CPU power is the package power of both sockets from the AMD HSMP interface while the single-threaded HLS C-sim runs; the idle CPU power fluctuates because the machine is shared (see text). FPGA power is the board power from \texttt{xbutil}; the active value is averaged over the period in which the kernel was processing images.}
     \label{tab:power}
     \begin{tabular}{llrrr}
         \toprule
         Platform & Model & Idle [W] & Active [W] & Difference [W] \\
         \midrule
-        GPU (NVIDIA A100)          & Teacher and Python Student & 102 (23) & 105 (27) & $+3$ \\
-        CPU (Intel Xeon Gold 6226) & HLS Student (C-sim)        & 65       & 99       & $+34$ \\
-        FPGA (Xilinx Alveo U250)   & HLS Student                & 26.3     & 26.2     & $-0.1$ \\
+        \multirow{3}{*}{\shortstack[l]{GPU\\(NVIDIA RTX PRO 4500)}} & Teacher              & 34.4 (0.2) & 155.1 (15.7) & $+121$ \\
+                                   & Student-S, Python    & 34.4 (0.2) &  74.5 (2.0)  & $+40$ \\
+                                   & Student-L, Python    & 34.4 (0.2) &  85.1 (3.6)  & $+51$ \\
+        \midrule
+        \multirow{2}{*}{\shortstack[l]{CPU\\(AMD EPYC 9335)}} & Student-S, HLS C-sim & 152.6 (9.6) & 198.7 (0.5) & $+46$ \\
+                                   & Student-L, HLS C-sim & 152.6 (9.6) & 198.7 (0.4) & $+46$ \\
+        \midrule
+        \multirow{2}{*}{\shortstack[l]{FPGA\\(Xilinx Alveo U250)}} & Student-S & 25.96 (0.09) & 26.42 (0.16) & $+0.46$ \\
+                                   & Student-L            & 26.22 (0.07) & 26.80 (0.15) & $+0.58$ \\
         \bottomrule
     \end{tabular}
 \end{table}

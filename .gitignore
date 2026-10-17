@@ -1,3 +1,7 @@
 */.ipynb_checkpoints/
 */__pycache__/
-instructions/
+instructions/data
+logs
+scratch
+ubOpenV2/data
+__pycache__/
