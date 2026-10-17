@@ -10,14 +10,14 @@ Inputs are real cosmic test images (rad_scores/test_inputs_bg.npy), not random n
 
 Run with the `rad` env (TF_USE_LEGACY_KERAS=1):
     CUDA_VISIBLE_DEVICES=1 taskset -c 2 $RAD_PY measure_latency_v2.py [--gpu-only|--csim-only]
-Output: data/exp_dune/E2E4RAD/data/latency_v2.json (+ stdout)
+Output: E2E4RAD/data/latency_v2.json (+ stdout)
 """
 import ctypes, glob, json, os, platform, subprocess, sys, time
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
 sys.path.insert(0, "/nevis/riverside/share/sc5303/RAD/ubOpenV2/notebook")
 import numpy as np
 
-D        = "/nevis/riverside/data/sc5303/RAD/exp_dune/E2E4RAD/data"
+D        = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/data"
 CSIM_SRC = f"{D}/csim_src"        # firmware + bridge copied from cleopatra, built with build_lib.sh
 OUT      = f"{D}/latency_v2.json"
 N_B1, WARM_B1 = 50, 10

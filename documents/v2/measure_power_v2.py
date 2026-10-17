@@ -9,7 +9,7 @@ Power on manannan while the models run, compared with an idle baseline (protocol
 The FPGA board power is measured on cleopatra with fpga_builds/profile_card.sh.
 
 Run with the `rad` env:  CUDA_VISIBLE_DEVICES=1 taskset -c 2 $RAD_PY measure_power_v2.py
-Output: power entries added to data/exp_dune/E2E4RAD/data/latency_v2.json
+Output: power entries added to E2E4RAD/data/latency_v2.json
 """
 import ctypes, glob, json, os, subprocess, sys, threading, time
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")

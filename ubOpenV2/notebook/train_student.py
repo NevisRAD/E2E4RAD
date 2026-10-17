@@ -37,7 +37,7 @@ from models_neutrino import Firefly_uBV2_64, FireflyT_ubV2_64_tight
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-BASE_DIR     = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
+BASE_DIR     = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data"
 BG_FILE      = f"{BASE_DIR}/neutrino_plane2_bg.h5"
 SIG_FILE     = f"{BASE_DIR}/neutrino_plane2_sig_nue.h5"
 TEACHER_PATH = f"{BASE_DIR}/anomaly_model/teacher_model.keras"

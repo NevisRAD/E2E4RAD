@@ -1,7 +1,7 @@
 # Table values for the v2 Students (2026-10-16). In the paper as Student-S = w1, Student-L = w1.5
 
 Student: `students_scale:QDeep {w:1.5, dense (16,6)}` (default) and `QDeep w1` (alternative).
-Sources: `data/exp_dune/E2E4RAD/data/scores_v2_fpga.csv`, `plots/frontiers_v2[_qdeep_w1]/`,
+Sources: `E2E4RAD/data/scores_v2_fpga.csv`, `plots/frontiers_v2[_qdeep_w1]/`,
 cleopatra `E2E4RAD/fpga_builds/<design>/build_hw_rel` (post-route reports, csynth reports, host stdout).
 
 ## Figure 3 (Teacher–Student Pearson r, Python Student)
@@ -63,7 +63,7 @@ Both v2 kernels closed timing at 300 MHz (WNS +0.013 ns for w1, +0.006 ns for w1
 Run-to-run spread: the paper xclbin re-run today gave 20,806/s (48.1 µs), so the end-to-end numbers vary by about 1 µs.
 Final paper values (host loops `-r 50` over 57,344 images held in memory, 2,924,544 images): w1 21,657/s, w1.5 21,643/s, i.e. 46.2 µs end to end; paper xclbin 21,783/s. Reproduce with `fpga_builds/profile_card.sh` on cleopatra.
 
-## Re-measured on manannan (2026-10-16; `measure_latency_v2.py`, `measure_power_v2.py` → `data/exp_dune/E2E4RAD/data/latency_v2.json`)
+## Re-measured on manannan (2026-10-16; `measure_latency_v2.py`, `measure_power_v2.py` → `E2E4RAD/data/latency_v2.json`)
 TF 2.21 on RTX PRO 4500 Blackwell (GPU 1); the C-sim is the hls4ml bridge .so (`g++ -O3`), single-threaded (not pinned) on 2× EPYC 9335; inputs are real cosmic test images.
 | model | GPU b1 [µs] | GPU b512 [µs/img] | C-sim [µs] |
 |---|---|---|---|

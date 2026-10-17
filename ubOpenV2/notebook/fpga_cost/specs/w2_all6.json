@@ -1,0 +1,1 @@
+{"filters": [8, 8, 16], "dense": [32], "conv_q": [6, 2], "dense1_q": [6, 1], "dense2_w": "fixed<6,3>", "name": "w2_all6"}

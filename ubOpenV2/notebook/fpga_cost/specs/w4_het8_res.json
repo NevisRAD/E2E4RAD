@@ -1,0 +1,1 @@
+{"filters": [16, 16, 32], "dense": [64], "rf": {"conv1": 1, "relu0": 1, "default": 8}, "strategy": {"conv1": "Latency", "default": "Resource"}, "name": "w4_het8_res"}

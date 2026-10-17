@@ -1,0 +1,1 @@
+{"conv_q": [6, 2], "dense1_q": [6, 1], "dense2_w": "fixed<6,3>", "name": "p_all6"}

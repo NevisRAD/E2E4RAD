@@ -4,7 +4,7 @@ import numpy as np, pandas as pd
 from scipy.stats import spearmanr
 from sklearn.model_selection import train_test_split
 
-df = pd.read_csv("/nevis/riverside/data/sc5303/RAD/exp_dune/E2E4RAD/data/scores_v2_fpga.csv")
+df = pd.read_csv("/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/scores_v2_fpga.csv")
 nue_all = df[df.label == 2].reset_index(drop=True)
 _, idx = train_test_split(np.arange(len(nue_all)), test_size=0.5, random_state=42)
 S = {"cosmic": df[df.label == 0], "bnb": df[df.label == 1], "nue": nue_all.loc[np.sort(idx)]}

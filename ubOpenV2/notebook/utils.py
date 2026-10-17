@@ -168,7 +168,7 @@ def plot_jetimage(x, y, n_examples, threshold=0, normalized=False, figname=None)
 
 
 
-BASE_DIR = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
+BASE_DIR = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data"
 PAT_INCL = f"{BASE_DIR}/bnb_WithWire_*.h5"
 PAT_NUE = f"{BASE_DIR}/nue_WithWire_*.h5"
 

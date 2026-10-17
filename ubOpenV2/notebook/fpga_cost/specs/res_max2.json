@@ -1,0 +1,1 @@
+{"kernels": [3, 4, 3], "strides": [1, 2, 1], "pools": [2, 1, 1], "pool_type": "max", "name": "res_max2"}

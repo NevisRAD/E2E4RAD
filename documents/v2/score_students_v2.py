@@ -7,7 +7,7 @@ with the FPGA outputs and fed to make_figures_v2.py.
 Run with the `rad` env from ubOpenV2/notebook (TF_USE_LEGACY_KERAS=1):
     cd ubOpenV2/notebook && $RAD_PY ../../E2E4RAD/documents/v2/score_students_v2.py
 
-Output: data/exp_dune/E2E4RAD/data/scores_v2.csv
+Output: E2E4RAD/data/scores_v2.csv
 """
 import json, os, sys
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
@@ -18,8 +18,8 @@ import distill_common as dc
 from models_neutrino import Firefly_uBV2_64
 
 RAD_SCORES = f"{dc.MODEL_DIR}/rad_scores"
-PAPER_CSV  = "/nevis/riverside/data/sc5303/RAD/exp_dune/E2E4RAD/data/scores_with_fpga.csv"
-OUT        = "/nevis/riverside/data/sc5303/RAD/exp_dune/E2E4RAD/data/scores_v2.csv"
+PAPER_CSV  = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/scores_with_fpga.csv"
+OUT        = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/scores_v2.csv"
 STUDENTS = {  # column -> distill run (seed 0, best recipe)
     "student_qdeep_w1p5": "B_scale_qdeep_w1p5_d16_best_s0",
     "student_qdeep_w1":   "B_scale_qdeep_w1_d16_best_s0",

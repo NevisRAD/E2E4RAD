@@ -41,7 +41,7 @@ from models_neutrino import FireflyT_ubV2_64_tight, Firefly_uBV2_64
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-BASE_DIR         = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
+BASE_DIR         = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data"
 BG_FILE          = f"{BASE_DIR}/ubOpen/neutrino_plane2_bg.h5"
 SIG_CC_NUMU_FILE = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_cc_numu.h5"
 SIG_CC_NUE_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_cc_nue.h5"

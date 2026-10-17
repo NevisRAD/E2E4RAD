@@ -23,10 +23,10 @@ from scipy.signal import find_peaks
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-BASE_DATA   = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data"
+BASE_DATA   = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data"
 SCORES_CSV  = f"{BASE_DATA}/anomaly_model/student_qkeras/rad_scores/scores.csv"
 NPY_DIR     = f"{BASE_DATA}/anomaly_model/student_qkeras/rad_scores"
-EVDS_DIR    = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/evds"
+EVDS_DIR    = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/evds"
 
 NPY_FILES = {
     0: "test_inputs_bg.npy",

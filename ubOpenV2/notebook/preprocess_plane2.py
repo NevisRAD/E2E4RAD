@@ -35,7 +35,7 @@ from utils import write_slim_plane_ge_threshold, write_patches_from_slim_file
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-BASE_DIR  = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data/ubOpen"
+BASE_DIR  = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/ubOpen"
 THRESHOLD = 0          # keep all events
 WIN_T     = 256
 WIN_W     = 512

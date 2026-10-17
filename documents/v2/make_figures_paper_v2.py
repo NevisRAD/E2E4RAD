@@ -6,7 +6,7 @@ make_figures_v2.py / make_frontiers_figures.py; the single-Student figures from
 make_figures_v2.py (STUDENT_V2=...) remain available as per-Student checks.
 
 Inputs (manannan):
-    data/exp_dune/E2E4RAD/data/scores_v2_fpga.csv     (merge_fpga_v2.py)
+    E2E4RAD/data/scores_v2_fpga.csv     (merge_fpga_v2.py)
     student_qkeras/training.log                        (Teacher co-learning history)
     distill/<run>/history.csv                          (Student distillation histories)
 Outputs: E2E4RAD/plots/frontiers_v2/fig_*.{pdf,tif}
@@ -26,8 +26,8 @@ from sklearn.model_selection import train_test_split
 # ─────────────────────────────────────────────
 # PATHS
 # ─────────────────────────────────────────────
-D          = "/nevis/riverside/data/sc5303/RAD/exp_dune"
-CSV_PATH   = f"{D}/E2E4RAD/data/scores_v2_fpga.csv"
+D          = "/nevis/riverside/data/sc5303/RAD/E2E4RAD"
+CSV_PATH   = f"{D}/data/scores_v2_fpga.csv"
 LOG_PATH   = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/training.log"
 DISTILL    = f"{D}/ubOpenV2/data/anomaly_model/distill"
 RAD_SCORES = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/rad_scores"

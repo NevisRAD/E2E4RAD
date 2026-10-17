@@ -7,7 +7,7 @@ figures are untouched until reviewed. Extra outputs: fig_correlation_compare
 (paper Student vs v2 Student) and performance_summary_v2.csv.
 
 Inputs (manannan paths):
-    data/exp_dune/E2E4RAD/data/scores_v2_fpga.csv   (merge_fpga_v2.py)
+    E2E4RAD/data/scores_v2_fpga.csv   (merge_fpga_v2.py)
     distill/<run>/history.csv                        (v2 Student training)
 
 --- original docstring ---
@@ -56,12 +56,12 @@ from sklearn.metrics import precision_recall_curve, roc_curve, roc_auc_score, au
 # ─────────────────────────────────────────────
 TAG        = os.environ.get("STUDENT_V2", "qdeep_w1p5")
 RUN        = {"qdeep_w1p5": "B_scale_qdeep_w1p5_d16_best_s0", "qdeep_w1": "B_scale_qdeep_w1_d16_best_s0"}[TAG]
-CSV_PATH   = "/nevis/riverside/data/sc5303/RAD/exp_dune/E2E4RAD/data/scores_v2_fpga.csv"
-LOG_PATH   = "/nevis/riverside/data/sc5303/RAD/exp_dune/ubOpenV2/data/anomaly_model/student_qkeras/training.log"
-HIST_PATH  = f"/nevis/riverside/data/sc5303/RAD/exp_dune/ubOpenV2/data/anomaly_model/distill/{RUN}/history.csv"
-RAD_SCORES = "/nevis/riverside/data/sc5303/RAD/exp_dune/ubOpenV2/data/anomaly_model/student_qkeras/rad_scores"
+CSV_PATH   = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/scores_v2_fpga.csv"
+LOG_PATH   = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/anomaly_model/student_qkeras/training.log"
+HIST_PATH  = f"/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/anomaly_model/distill/{RUN}/history.csv"
+RAD_SCORES = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/anomaly_model/student_qkeras/rad_scores"
 OUT_DIR    = "/nevis/riverside/share/sc5303/RAD/E2E4RAD/plots/frontiers_v2" + ("" if TAG == "qdeep_w1p5" else f"_{TAG}")
-SUMMARY    = f"/nevis/riverside/data/sc5303/RAD/exp_dune/E2E4RAD/data/performance_summary_v2_{TAG}.csv"
+SUMMARY    = f"/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/performance_summary_v2_{TAG}.csv"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 Y_SCALE = 100          # Student target = log(1 + Y_SCALE * Teacher MSE)

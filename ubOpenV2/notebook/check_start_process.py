@@ -19,7 +19,7 @@ from collections import Counter
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-DATA_DIR = "/exp/dune/data/users/sc5303/RAD/ubOpenV2/data/ubOpen"
+DATA_DIR = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/ubOpen"
 
 # Strings that would indicate GENIE neutrino interaction mode info
 NU_INTERACTION_KEYWORDS = {
