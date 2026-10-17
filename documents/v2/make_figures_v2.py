@@ -60,7 +60,7 @@ CSV_PATH   = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/scores_v2_fpga.csv"
 LOG_PATH   = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/anomaly_model/student_qkeras/training.log"
 HIST_PATH  = f"/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/anomaly_model/distill/{RUN}/history.csv"
 RAD_SCORES = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/ubOpenV2/data/anomaly_model/student_qkeras/rad_scores"
-OUT_DIR    = "/nevis/riverside/share/sc5303/RAD/code/E2E4RAD/plots/frontiers_v2" + ("" if TAG == "qdeep_w1p5" else f"_{TAG}")
+OUT_DIR    = "/nevis/riverside/share/sc5303/RAD/code/E2E4RAD/documents/manuscript/plots/frontiers_v2" + ("" if TAG == "qdeep_w1p5" else f"_{TAG}")
 SUMMARY    = f"/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/performance_summary_v2_{TAG}.csv"
 os.makedirs(OUT_DIR, exist_ok=True)
 

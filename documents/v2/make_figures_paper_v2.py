@@ -9,7 +9,7 @@ Inputs (manannan):
     E2E4RAD/data/scores_v2_fpga.csv     (merge_fpga_v2.py)
     student_qkeras/training.log                        (Teacher co-learning history)
     distill/<run>/history.csv                          (Student distillation histories)
-Outputs: E2E4RAD/plots/frontiers_v2/fig_*.{pdf,tif}
+Outputs: E2E4RAD/documents/manuscript/plots/frontiers_v2/fig_*.{pdf,tif}
 
 Usage (sc_root env):  python make_figures_paper_v2.py
 """
@@ -31,7 +31,7 @@ CSV_PATH   = f"{D}/data/scores_v2_fpga.csv"
 LOG_PATH   = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/training.log"
 DISTILL    = f"{D}/ubOpenV2/data/anomaly_model/distill"
 RAD_SCORES = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/rad_scores"
-OUT_DIR    = "/nevis/riverside/share/sc5303/RAD/code/E2E4RAD/plots/frontiers_v2"
+OUT_DIR    = "/nevis/riverside/share/sc5303/RAD/code/E2E4RAD/documents/manuscript/plots/frontiers_v2"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 Y_SCALE = 100          # Student target = log(1 + Y_SCALE * Teacher MSE)

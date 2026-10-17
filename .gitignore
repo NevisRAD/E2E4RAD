@@ -5,3 +5,5 @@ logs
 scratch
 ubOpenV2/data
 __pycache__/
+data
+documents/manuscript/
