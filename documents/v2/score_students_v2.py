@@ -11,7 +11,7 @@ Output: E2E4RAD/data/scores_v2.csv
 """
 import json, os, sys
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
-sys.path.insert(0, "/nevis/riverside/share/sc5303/RAD/ubOpenV2/notebook")
+sys.path.insert(0, "/nevis/riverside/share/sc5303/RAD/code/E2E4RAD/ubOpenV2/notebook")
 import numpy as np
 import pandas as pd
 import distill_common as dc

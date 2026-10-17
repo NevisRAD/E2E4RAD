@@ -14,7 +14,7 @@ Output: E2E4RAD/data/latency_v2.json (+ stdout)
 """
 import ctypes, glob, json, os, platform, subprocess, sys, time
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
-sys.path.insert(0, "/nevis/riverside/share/sc5303/RAD/ubOpenV2/notebook")
+sys.path.insert(0, "/nevis/riverside/share/sc5303/RAD/code/E2E4RAD/ubOpenV2/notebook")
 import numpy as np
 
 D        = "/nevis/riverside/data/sc5303/RAD/E2E4RAD/data"

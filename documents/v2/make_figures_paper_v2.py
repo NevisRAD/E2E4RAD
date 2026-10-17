@@ -31,7 +31,7 @@ CSV_PATH   = f"{D}/data/scores_v2_fpga.csv"
 LOG_PATH   = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/training.log"
 DISTILL    = f"{D}/ubOpenV2/data/anomaly_model/distill"
 RAD_SCORES = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/rad_scores"
-OUT_DIR    = "/nevis/riverside/share/sc5303/RAD/E2E4RAD/plots/frontiers_v2"
+OUT_DIR    = "/nevis/riverside/share/sc5303/RAD/code/E2E4RAD/plots/frontiers_v2"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 Y_SCALE = 100          # Student target = log(1 + Y_SCALE * Teacher MSE)
