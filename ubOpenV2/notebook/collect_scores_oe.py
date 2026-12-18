@@ -1,6 +1,6 @@
 """collect_scores_oe.py
 
-Collect anomaly scores from the combined OE model (train_student_oe.py).
+Collect anomaly scores from the combined OE model (train_student_qkeras.py).
 
 Outputs (in SCORES_DIR):
   scores.csv              — combined table:
@@ -17,8 +17,8 @@ Outputs (in SCORES_DIR):
   test_inputs_nc_numu.npy — normalised NC numu inputs
   test_inputs_nc_nue.npy  — normalised NC nue inputs
 
-Teacher and student were trained simultaneously in train_student_oe.py.
-Norm params and model weights are loaded from combined_model/.
+Teacher and student were trained simultaneously in train_student_qkeras.py.
+Norm params and model weights are loaded from MODEL_DIR (anomaly_model/student_qkeras).
 bg uses the same train/val/test split (random_state=42, TEST_SPLIT=0.20)
 as training so the test set is strictly held-out.
 """
@@ -50,9 +50,9 @@ SIG_NC_NUE_FILE  = f"{BASE_DIR}/ubOpen/neutrino_plane2_sig_nc_nue.h5"
 MODEL_DIR        = f"{BASE_DIR}/anomaly_model/student_qkeras"
 SCORES_DIR       = f"{MODEL_DIR}/rad_scores"
 
-TEST_SPLIT    = 0.20   # must match train_student_oe.py
+TEST_SPLIT    = 0.20   # must match train_student_qkeras.py
 MIN_HITS      = 50
-Y_SCALE       = 100    # must match train_student_oe.py
+Y_SCALE       = 100    # must match train_student_qkeras.py
 BATCH_SIZE    = 512
 INPUT_SHAPE   = (64, 64, 1)
 

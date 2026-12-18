@@ -5,7 +5,7 @@ Mirrors cicada/cicada-training.py for ubOpenV2:
 
   For each outer epoch:
     1. Train teacher one epoch: bg reconstruction + OE margin loss on sig
-       (same joint loss as train_teacher.py)
+       (same joint loss as legacy/notebook/train_teacher.py)
     2. Save best teacher checkpoint; RELOAD best checkpoint
     3. Precompute ALL student targets from the best teacher on
        X_train_student = concat(X_train, X_sig_oe)  — CICADA-style OE mixing
@@ -54,7 +54,7 @@ LR_T          = 1e-3
 LR_S          = 1e-3
 PATIENCE      = 15            # teacher early stopping
 
-# Teacher OE (from train_teacher.py)
+# Teacher OE (from legacy/notebook/train_teacher.py)
 OE_LAMBDA    = 0.5
 OE_MARGIN    = 0.05
 

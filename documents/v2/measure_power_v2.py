@@ -1,6 +1,6 @@
 """measure_power_v2.py
 
-Power on manannan while the models run, compared with an idle baseline (protocol of measure_power.py):
+Power on manannan while the models run, compared with an idle baseline (protocol of legacy/documents/measure_power.py):
   GPU : board power from nvidia-smi (power.draw, polled every 0.1 s) during sustained batch-512
         TensorFlow inference (~20 s per model) and during 10 s idle.
   CPU : socket power from the AMD HSMP hwmon sensors (power1_input of both sockets, polled every

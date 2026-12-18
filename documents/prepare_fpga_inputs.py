@@ -10,6 +10,10 @@ FPGA output back to its class.
 Usage:
     python prepare_fpga_inputs.py
 
+The /workspace/... paths in this file are those of the container on the FPGA
+server, where the script runs. The inputs (test_inputs_{bg,bnb,nue}.npy) are
+copied there from rad_scores/ of the training machine.
+
 Outputs (written to the HLS firefly project directory):
     tb_data/all_inputs.dat      — FPGA input file (N_all × 4096 floats per line)
     tb_data/all_labels.npy      — int array of length N_all with class labels

@@ -1,0 +1,20 @@
+# run-name  train.py options          (follow-up of scan1; 600 epochs, the Student-S/L recipe)
+# seed spread of the reference points
+dn_p1_s1            --kind dense --pool 1 --convs 4,6,8,8 --pools 2,2,2,2 --seed 1
+dn_p1_s2            --kind dense --pool 1 --convs 4,6,8,8 --pools 2,2,2,2 --seed 2
+dn_p2_s1            --kind dense --pool 2 --convs 4,6,8,8 --pools 2,2,2,1 --seed 1
+dn_p2_s2            --kind dense --pool 2 --convs 4,6,8,8 --pools 2,2,2,1 --seed 2
+spf_p2_n128_c3_s1   --kind sparse --pool 2 --nmax 128 --convs 4,6,8 --pools 2,2,2 --beta0 0 --w-bits 12 --a-frac 12 --seed 1
+spf_p2_n128_c3_s2   --kind sparse --pool 2 --nmax 128 --convs 4,6,8 --pools 2,2,2 --beta0 0 --w-bits 12 --a-frac 12 --seed 2
+# is the 32x32 loss a capacity effect?  dense student 1.5 times wider on the pooled input
+dn_p2_w             --kind dense --pool 2 --convs 6,9,12,12 --pools 2,2,2,1
+# sparse layers at full resolution (no pooling): what the sparse student can reach if cost is ignored
+spf_p1_n256_c4      --kind sparse --pool 1 --nmax 256 --convs 4,6,8,8 --pools 2,2,2,2 --beta0 0 --w-bits 12 --a-frac 12
+# sparse, same depth as the dense control / wider
+spf_p2_n128_c4      --kind sparse --pool 2 --nmax 128 --convs 4,6,8,8 --pools 2,2,2,1 --beta0 0 --w-bits 12 --a-frac 12
+spf_p2_n128_w       --kind sparse --pool 2 --nmax 128 --convs 6,12 --pools 2,4 --beta0 0 --w-bits 12 --a-frac 12
+# HGQ2 with a weaker resource term (scan1 used beta 1e-6)
+sp7_p2_n128_c3      --kind sparse --pool 2 --nmax 128 --convs 4,6,8 --pools 2,2,2 --beta0 1e-7
+sp8_p2_n128_c3      --kind sparse --pool 2 --nmax 128 --convs 4,6,8 --pools 2,2,2 --beta0 1e-8
+sp7_p2_n64          --kind sparse --pool 2 --nmax 64  --convs 4,8 --pools 2,4 --beta0 1e-7
+sp8_p2_n64          --kind sparse --pool 2 --nmax 64  --convs 4,8 --pools 2,4 --beta0 1e-8

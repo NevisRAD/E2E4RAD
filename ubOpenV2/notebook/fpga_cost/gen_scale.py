@@ -8,7 +8,7 @@ Runs in the cleopatra docker:
         mix8   = conv1 (+relu0) RF 1 Latency, all other kernel/relu layers RF 8 Resource
         mix8c2 = conv1, conv2 (+relu0, relu1) RF 1 Latency, rest RF 8 Resource
         mix8c2r4 = conv1 (+relu0) RF 1 Latency, conv2 (+relu1) RF 4 Resource, rest RF 8 Resource
-  prec: paper = gen_arch paper widths (truncating results) with the 16-bit QDBN weights (fixed<16,7>)
+  prec: paper = legacy/fpga_cost/gen_arch.py paper widths (truncating results) with the 16-bit QDBN weights (fixed<16,7>)
         rnd   = paper widths, AP_RND,AP_SAT on every result type
         wide  = accum fixed<32,14>, +4 fractional bits on every result, AP_RND,AP_SAT
         <p>d2 (paperd2, rndd2, wided2) = same, plus final float Dense(1) weight fixed<16,2> / bias fixed<16,3>

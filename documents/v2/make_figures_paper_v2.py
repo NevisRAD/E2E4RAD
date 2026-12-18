@@ -2,7 +2,7 @@
 
 Paper figures for the v2 manuscript, with both redistilled Students (QDeep w1 and w1.5,
 best recipe, distilled from the frozen Teacher). Same style, panel layout and binning as
-make_figures_v2.py / make_frontiers_figures.py; the single-Student figures from
+make_figures_v2.py / legacy/documents/make_frontiers_figures.py; the single-Student figures from
 make_figures_v2.py (STUDENT_V2=...) remain available as per-Student checks.
 
 Inputs (manannan):

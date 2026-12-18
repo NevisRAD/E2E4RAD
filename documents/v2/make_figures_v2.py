@@ -1,6 +1,6 @@
 """make_figures_v2.py
 
-v2 of make_frontiers_figures.py for the redistilled Student (default: QDeep w1.5,
+v2 of legacy/documents/make_frontiers_figures.py for the redistilled Student (default: QDeep w1.5,
 16-bit dense quantizer, best recipe; select with STUDENT_V2=qdeep_w1p5|qdeep_w1).
 The Teacher is unchanged. Figures go to plots/frontiers_v2/ so the submitted
 figures are untouched until reviewed. Extra output: performance_summary_v2.csv
@@ -10,7 +10,7 @@ Inputs (manannan paths):
     E2E4RAD/data/scores_v2_fpga.csv   (merge_fpga_v2.py)
     distill/<run>/history.csv                        (v2 Student training)
 
---- original docstring ---
+--- original docstring (legacy/documents/make_frontiers_figures.py; paths are those of the FPGA server container) ---
 make_frontiers_figures.py
 
 Regenerate all figures for the Frontiers in Physics submission from saved outputs,

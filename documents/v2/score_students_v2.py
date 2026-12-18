@@ -5,7 +5,7 @@ order as scores_with_fpga.csv: cosmic → BNB → full nu_e), so they can be mer
 with the FPGA outputs and fed to make_figures_v2.py.
 
 Run with the `rad` env from ubOpenV2/notebook (TF_USE_LEGACY_KERAS=1):
-    cd ubOpenV2/notebook && $RAD_PY ../../E2E4RAD/documents/v2/score_students_v2.py
+    cd ubOpenV2/notebook && $RAD_PY ../../documents/v2/score_students_v2.py
 
 Output: E2E4RAD/data/scores_v2.csv
 """

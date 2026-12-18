@@ -1,7 +1,7 @@
 """measure_latency_v2.py
 
 Per-image latency of the Teacher and the Students on manannan, with the protocol of
-measure_latency_gpu.py / measure_latency_csim.py:
+legacy/documents/measure_latency_gpu.py / measure_latency_csim.py:
   GPU   : TensorFlow, model(x, training=False); batch 1 = mean ± std over 50 calls after
           10 warm-up calls; batch 512 = 1 / throughput over 10,240 images after warm-up.
   C-sim : hls4ml bridge .so (bit-accurate ap_fixed emulation) on one CPU core (taskset),

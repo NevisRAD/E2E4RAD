@@ -11,6 +11,9 @@ Prerequisites:
               -i tb_data/all_inputs.dat \\
               -o tb_data/all_hw_results.dat
 
+The /workspace/... paths in this file are those of the container on the FPGA
+server, where the script runs.
+
 Usage:
     python collect_fpga_scores.py [--hw_results PATH] [--out PATH]
 

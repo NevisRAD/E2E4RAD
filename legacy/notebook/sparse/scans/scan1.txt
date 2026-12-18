@@ -1,0 +1,34 @@
+# run-name  train.py options          (all: 600 epochs, the Student-S/L recipe)
+# 3a trainer check: float twin of Student-S on the 64x64 image
+dn_p1            --kind dense --pool 1 --convs 4,6,8,8 --pools 2,2,2,2
+# 3b resolution only
+dn_p2            --kind dense --pool 2 --convs 4,6,8,8 --pools 2,2,2,1
+dn_p4            --kind dense --pool 4 --convs 4,6,8,8 --pools 2,2,1,1
+dn_p8            --kind dense --pool 8 --convs 4,6,8,8 --pools 2,1,1,1
+# 3b truncation only (dense layers on the first N cells)
+dn_p1_n128       --kind dense --pool 1 --convs 4,6,8,8 --pools 2,2,2,2 --dense-nmax 128
+dn_p1_n256       --kind dense --pool 1 --convs 4,6,8,8 --pools 2,2,2,2 --dense-nmax 256
+dn_p2_n64        --kind dense --pool 2 --convs 4,6,8,8 --pools 2,2,2,1 --dense-nmax 64
+dn_p2_n96        --kind dense --pool 2 --convs 4,6,8,8 --pools 2,2,2,1 --dense-nmax 96
+dn_p2_n128       --kind dense --pool 2 --convs 4,6,8,8 --pools 2,2,2,1 --dense-nmax 128
+dn_p4_n32        --kind dense --pool 4 --convs 4,6,8,8 --pools 2,2,1,1 --dense-nmax 32
+dn_p4_n48        --kind dense --pool 4 --convs 4,6,8,8 --pools 2,2,1,1 --dense-nmax 48
+dn_p4_n64        --kind dense --pool 4 --convs 4,6,8,8 --pools 2,2,1,1 --dense-nmax 64
+# 3c sparse, bit widths fixed and wide (beta0 = 0): what the sparse layers can do
+spf_p2_n64       --kind sparse --pool 2 --nmax 64  --convs 4,8 --pools 2,4 --beta0 0 --w-bits 12 --a-frac 12
+spf_p2_n96       --kind sparse --pool 2 --nmax 96  --convs 4,8 --pools 2,4 --beta0 0 --w-bits 12 --a-frac 12
+spf_p2_n128      --kind sparse --pool 2 --nmax 128 --convs 4,8 --pools 2,4 --beta0 0 --w-bits 12 --a-frac 12
+spf_p2_n128_c3   --kind sparse --pool 2 --nmax 128 --convs 4,6,8 --pools 2,2,2 --beta0 0 --w-bits 12 --a-frac 12
+spf_p4_n32       --kind sparse --pool 4 --nmax 32  --convs 4,8 --pools 2,2 --beta0 0 --w-bits 12 --a-frac 12
+spf_p4_n48       --kind sparse --pool 4 --nmax 48  --convs 4,8 --pools 2,2 --beta0 0 --w-bits 12 --a-frac 12
+spf_p4_n64       --kind sparse --pool 4 --nmax 64  --convs 4,8 --pools 2,2 --beta0 0 --w-bits 12 --a-frac 12
+spf_p1t500_n128  --kind sparse --pool 1 --thr 500 --nmax 128 --convs 4,8 --pools 4,4 --beta0 0 --w-bits 12 --a-frac 12
+# 3c sparse, HGQ2 bit widths trained (beta0 = 1e-6), 600 + 60 epochs
+sp_p2_n64        --kind sparse --pool 2 --nmax 64  --convs 4,8 --pools 2,4
+sp_p2_n96        --kind sparse --pool 2 --nmax 96  --convs 4,8 --pools 2,4
+sp_p2_n128       --kind sparse --pool 2 --nmax 128 --convs 4,8 --pools 2,4
+sp_p2_n128_c3    --kind sparse --pool 2 --nmax 128 --convs 4,6,8 --pools 2,2,2
+sp_p4_n32        --kind sparse --pool 4 --nmax 32  --convs 4,8 --pools 2,2
+sp_p4_n48        --kind sparse --pool 4 --nmax 48  --convs 4,8 --pools 2,2
+sp_p4_n64        --kind sparse --pool 4 --nmax 64  --convs 4,8 --pools 2,2
+sp_p1t500_n128   --kind sparse --pool 1 --thr 500 --nmax 128 --convs 4,8 --pools 4,4
