@@ -6,7 +6,7 @@ make_figures_v2.py / make_frontiers_figures.py; the single-Student figures from
 make_figures_v2.py (STUDENT_V2=...) remain available as per-Student checks.
 
 Inputs (manannan):
-    E2E4RAD/data/scores_v2_fpga.csv     (merge_fpga_v2.py)
+    E2E4RAD/data/scores_v2_fpga_interaction.csv  (merge_fpga_v2.py + label_bnb_interactions_v2.py)
     student_qkeras/training.log                        (Teacher co-learning history)
     distill/<run>/history.csv                          (Student distillation histories)
 Outputs: E2E4RAD/documents/manuscript/plots/frontiers_v2/fig_*.{pdf,tif}
@@ -27,7 +27,7 @@ from sklearn.model_selection import train_test_split
 # PATHS
 # ─────────────────────────────────────────────
 D          = "/nevis/riverside/data/sc5303/RAD/E2E4RAD"
-CSV_PATH   = f"{D}/data/scores_v2_fpga.csv"
+CSV_PATH   = f"{D}/data/scores_v2_fpga_interaction.csv"
 LOG_PATH   = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/training.log"
 DISTILL    = f"{D}/ubOpenV2/data/anomaly_model/distill"
 RAD_SCORES = f"{D}/ubOpenV2/data/anomaly_model/student_qkeras/rad_scores"
@@ -66,11 +66,16 @@ MODELS = [
     ("fpga_qdeep_w1",   "Student-S (FPGA)",    "#199e70", "-"),
     ("fpga_qdeep_w1p5", "Student-L (FPGA)",    "#eb6834", "-"),
 ]
+# Samples: key, label, color. Signal classes: the held-out nu_e CC set and the BNB
+# interactions by truth type (antineutrinos grouped with their flavor; the 81 nu_e CC and
+# 15 nu_e NC BNB images are too few to show).
 CLASSES = [
-    (0, "Cosmic",   "#52514e"),
-    (1, "BNB",      "#eda100"),
-    (2, r"$\nu_e$ CC", "#d55181"),
+    ("bg",      "Cosmic",             "#52514e"),
+    ("nue",     r"$\nu_e$ CC",        "#d55181"),
+    ("numu_cc", r"$\nu_\mu$ CC",      "#eda100"),
+    ("numu_nc", r"$\nu_\mu$ NC",      "#7b4fc9"),
 ]
+SIGNALS = CLASSES[1:]
 
 
 def panel_label(ax, s, x=-0.16, y=1.04):
@@ -101,26 +106,33 @@ nue_all = df[df.label == 2].reset_index(drop=True)
 _, idx_eval = train_test_split(np.arange(len(nue_all)), test_size=0.5, random_state=42)
 nue = nue_all.loc[np.sort(idx_eval)].copy()
 bg, bnb = df[df.label == 0].copy(), df[df.label == 1].copy()
-samples = {0: bg, 1: bnb, 2: nue}
-for d in samples.values():
+samples = {"bg": bg, "nue": nue,
+           "numu_cc": bnb[bnb.interaction == "numu_cc"].copy(),
+           "numu_nc": bnb[bnb.interaction == "numu_nc"].copy()}
+for d in (*samples.values(), bnb):
     d["teacher_log"] = np.log1p(Y_SCALE * d.teacher_score)
-print(f"bg {len(bg)}  bnb {len(bnb)}  nue held-out {len(nue)} (of {len(nue_all)})")
+print("  ".join(f"{k} {len(d)}" for k, d in samples.items()), f"(nue of {len(nue_all)})")
 
 
 # ─────────────────────────────────────────────
-# FIGURE: input examples (unchanged)
+# FIGURE: input examples (first image of each sample)
 # ─────────────────────────────────────────────
-fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 62 * MM), constrained_layout=True)
-for ax, (lab, name, _), key, pl in zip(axes, CLASSES, ("bg", "bnb", "nue"), "ABC"):
-    x = np.load(os.path.join(RAD_SCORES, f"test_inputs_{key}.npy"), mmap_mode="r")[0, ..., 0]
+first = {"bg": ("bg", 0), "nue": ("nue", 0),
+         "numu_cc": ("bnb", int(np.flatnonzero(bnb.interaction.values == "numu_cc")[0])),
+         "numu_nc": ("bnb", int(np.flatnonzero(bnb.interaction.values == "numu_nc")[0]))}
+fig, axes = plt.subplots(1, 4, figsize=(FULL_W, 56 * MM), constrained_layout=True)
+for ax, (key, name, _), pl in zip(axes, CLASSES, "ABCD"):
+    f, i = first[key]
+    x = np.load(os.path.join(RAD_SCORES, f"test_inputs_{f}.npy"), mmap_mode="r")[i, ..., 0]
     im = ax.imshow(x, cmap="viridis", vmin=0, vmax=1, origin="upper",
                    interpolation="nearest", aspect="equal")
-    ax.set_xlabel("Wire bin (8 wires per bin)")
-    ax.set_ylabel("Time bin (24 ticks per bin)")
-    ax.text(-0.08, 1.04, name, transform=ax.transAxes, ha="left", va="bottom", fontsize=8)
+    ax.set_xlabel("Wire bin (8 wires)")
+    if pl == "A":
+        ax.set_ylabel("Time bin (24 ticks)")
+    ax.set_title(name, fontsize=8)
     for sp in ax.spines.values():
         sp.set_visible(True)
-    panel_label(ax, pl, x=-0.3)
+    panel_label(ax, pl, x=-0.3 if pl == "A" else -0.16)
 fig.colorbar(im, ax=axes, shrink=0.85, label="Normalized charge")
 save(fig, "fig_inputs")
 
@@ -160,11 +172,11 @@ print(f"  best teacher epoch: {best} of {log.epoch.max()}")
 # ─────────────────────────────────────────────
 # FIGURE: Teacher-Student correlation (rows: Students, cols: samples)
 # ─────────────────────────────────────────────
-fig, axes = plt.subplots(2, 3, figsize=(FULL_W, 115 * MM), sharex=True, sharey=True,
+fig, axes = plt.subplots(2, 4, figsize=(FULL_W, 95 * MM), sharex=True, sharey=True,
                          constrained_layout=True)
 edges = np.linspace(0, 3.4, 69)
 for row, (tag, lbl, _, _) in enumerate(STUDENTS):
-    for ax, (lab, name, _), pl in zip(axes[row], CLASSES, ("ABC", "DEF")[row]):
+    for ax, (lab, name, _), pl in zip(axes[row], CLASSES, ("ABCD", "EFGH")[row]):
         d = samples[lab]
         h = ax.hist2d(d.teacher_log, d[f"student_{tag}"], bins=[edges, edges],
                       cmap="Blues", norm=LogNorm(vmin=1, vmax=1e3), rasterized=True)
@@ -172,13 +184,35 @@ for row, (tag, lbl, _, _) in enumerate(STUDENTS):
         r = np.corrcoef(d.teacher_log, d[f"student_{tag}"])[0, 1]
         ax.text(0.04, 0.96, f"{name}\n$n$ = {len(d):,}\n$r$ = {r:.2f}", transform=ax.transAxes,
                 va="top", fontsize=7.5)
-        if row == 1:
-            ax.set_xlabel(r"Teacher target  $\ln(1 + 100\,\mathrm{MSE})$")
-        panel_label(ax, pl, x=-0.12 if pl not in "AD" else -0.2)
+        panel_label(ax, pl, x=-0.12 if pl not in "AE" else -0.25)
         print(f"  T-S correlation {lbl} {name}: r={r:.3f}")
     axes[row, 0].set_ylabel(f"{lbl} output (Python)")
+fig.supxlabel(r"Teacher target  $\ln(1 + 100\,\mathrm{MSE})$", fontsize=8)
 fig.colorbar(h[3], ax=axes, shrink=0.85, label="Images per bin")
 save(fig, "fig_correlation")
+
+
+# ─────────────────────────────────────────────
+# FIGURE: earlier (stride-4, 897-parameter) Student vs Student-L, same layout as above.
+# student_score is the earlier Student's Python output (score_students_v2.py checks it).
+# ─────────────────────────────────────────────
+COMPARE = [("student_score", "Earlier Student"), ("student_qdeep_w1p5", LABEL["qdeep_w1p5"])]
+fig, axes = plt.subplots(2, 4, figsize=(FULL_W, 95 * MM), sharex=True, sharey=True,
+                         constrained_layout=True)
+for row, (col, lbl) in enumerate(COMPARE):
+    for ax, (lab, name, _), pl in zip(axes[row], CLASSES, ("ABCD", "EFGH")[row]):
+        d = samples[lab]
+        h = ax.hist2d(d.teacher_log, d[col], bins=[edges, edges],
+                      cmap="Blues", norm=LogNorm(vmin=1, vmax=1e3), rasterized=True)
+        ax.plot([0, 3.4], [0, 3.4], color=INK_MUTED, lw=0.8, ls="--")
+        r = np.corrcoef(d.teacher_log, d[col])[0, 1]
+        ax.text(0.04, 0.96, f"{name}\n$r$ = {r:.2f}", transform=ax.transAxes, va="top", fontsize=7.5)
+        panel_label(ax, pl, x=-0.12 if pl not in "AE" else -0.25)
+        print(f"  T-S correlation {lbl} {name}: r={r:.3f}")
+    axes[row, 0].set_ylabel(f"{lbl}\noutput (Python)")
+fig.supxlabel(r"Teacher target  $\ln(1 + 100\,\mathrm{MSE})$", fontsize=8)
+fig.colorbar(h[3], ax=axes, shrink=0.85, label="Images per bin")
+save(fig, "fig_correlation_compare")
 
 
 # ─────────────────────────────────────────────
@@ -200,44 +234,40 @@ for ax, col, xl in zip(axes, ("teacher_log", "fpga_qdeep_w1", "fpga_qdeep_w1p5")
     ax.set_yscale("log")
     ax.set_ylim(1e-3, 100)
 axes[0].set_ylabel("Normalized density")
-fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, loc="outside upper center", ncol=3)
+fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, loc="outside upper center", ncol=4)
 for ax, pl in zip(axes, "ABC"):
     panel_label(ax, pl, x=-0.2 if pl == "A" else -0.08)
 save(fig, "fig_scores")
 
 
 # ─────────────────────────────────────────────
-# FIGURE: performance (rows: nu_e, BNB; cols: eff vs mis-id, eff vs bg acceptance)
+# FIGURE: performance. ROC per score (Teacher, FPGA Students), one curve per signal class;
+# dashed: normalized ADC sum baseline for the same class
 # ─────────────────────────────────────────────
 from sklearn.metrics import roc_curve
-fig, axes = plt.subplots(2, 2, figsize=(FULL_W, 125 * MM), constrained_layout=True)
-for row, (lab, sname) in enumerate(((2, r"$\nu_e$ CC"), (1, "BNB"))):
-    s_df = samples[lab]
-    frac_bg = len(bg) / (len(bg) + len(s_df))
-    for col, lbl, c, ls in MODELS:
-        b, s = bg[col].values, s_df[col].values
-        r, m = eff_misid(b, s)
-        fpr, tpr, _ = roc_curve(np.r_[np.ones(len(s)), np.zeros(len(b))], np.r_[s, b])
-        axes[row, 0].plot(r, m, color=c, ls=ls, label=lbl)
-        axes[row, 1].plot(tpr, np.clip(fpr, 1 / len(b) / 2, None), color=c, ls=ls, label=lbl)
-    a = axes[row, 0]
-    a.axhline(frac_bg, color=INK_MUTED, lw=0.6, ls="-.")
-    a.text(0.02, frac_bg + 0.015, "random selection", fontsize=7, color=INK_MUTED)
-    a.set_xlim(0, 1); a.set_ylim(0, 0.8 if lab == 2 else 1.0)
-    a.set_xlabel(f"{sname} efficiency"); a.set_ylabel("Mis-ID rate")
-    a = axes[row, 1]
-    a.set_yscale("log"); a.set_xlim(0, 1); a.set_ylim(1 / len(bg) / 2, 1.05)
+from matplotlib.lines import Line2D
+fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 66 * MM), sharey=True, constrained_layout=True)
+for ax, (col, lbl, *_), pl in zip(axes, MODELS[2:], "ABC"):
+    for key, name, c in SIGNALS:
+        s_df = samples[key]
+        for cc, ls in ((col, "-"), ("norm_adc_sum", "--")):
+            b, s = bg[cc].values, s_df[cc].values
+            fpr, tpr, _ = roc_curve(np.r_[np.ones(len(s)), np.zeros(len(b))], np.r_[s, b])
+            ax.plot(tpr, np.clip(fpr, 1 / len(b) / 2, None), color=c, ls=ls,
+                    lw=1.4 if ls == "-" else 0.9)
     xx = np.linspace(1e-4, 1, 400)
-    a.plot(xx, xx, color=INK_MUTED, lw=0.6, ls="-.")
-    a.set_xlabel(f"{sname} efficiency"); a.set_ylabel("Cosmic acceptance")
-    for ax in axes[row]:
-        ax.grid(True)
-    a.text(0.03, 0.96, sname + " vs. cosmic", transform=a.transAxes, va="top", fontsize=8)
-    axes[row, 0].text(0.97, 0.96, sname + " vs. cosmic", transform=axes[row, 0].transAxes,
-                      va="top", ha="right", fontsize=8)
-axes[0, 1].legend(frameon=False, loc="lower right")
-for ax, pl in zip(axes.ravel(), "ABCD"):
-    panel_label(ax, pl, x=-0.14)
+    ax.plot(xx, xx, color=INK_MUTED, lw=0.6, ls="-.")
+    ax.set_yscale("log"); ax.set_xlim(0, 1); ax.set_ylim(1 / len(bg) / 2, 1.05)
+    ax.set_xlabel("Signal efficiency")
+    ax.text(0.03, 0.96, lbl, transform=ax.transAxes, va="top", fontsize=8)
+    ax.grid(True)
+    panel_label(ax, pl, x=-0.2 if pl == "A" else -0.08)
+axes[0].set_ylabel("Cosmic acceptance")
+handles = [Line2D([], [], color=c, label=n) for _, n, c in SIGNALS] + [
+    Line2D([], [], color=INK_MUTED, ls="-", label="Anomaly score"),
+    Line2D([], [], color=INK_MUTED, ls="--", lw=0.9, label="Normalized ADC sum"),
+    Line2D([], [], color=INK_MUTED, ls="-.", lw=0.6, label="Random selection")]
+fig.legend(handles=handles, frameon=False, loc="outside upper center", ncol=6)
 save(fig, "fig_performance")
 
 

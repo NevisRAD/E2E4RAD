@@ -3,8 +3,8 @@
 v2 of make_frontiers_figures.py for the redistilled Student (default: QDeep w1.5,
 16-bit dense quantizer, best recipe; select with STUDENT_V2=qdeep_w1p5|qdeep_w1).
 The Teacher is unchanged. Figures go to plots/frontiers_v2/ so the submitted
-figures are untouched until reviewed. Extra outputs: fig_correlation_compare
-(paper Student vs v2 Student) and performance_summary_v2.csv.
+figures are untouched until reviewed. Extra output: performance_summary_v2.csv
+(fig_correlation_compare is now made by make_figures_paper_v2.py).
 
 Inputs (manannan paths):
     E2E4RAD/data/scores_v2_fpga.csv   (merge_fpga_v2.py)
@@ -355,25 +355,7 @@ panel_label(a1, "A"); panel_label(a2, "B")
 save(fig, "fig_charge_dependence")
 
 
-# ─────────────────────────────────────────────
-# FIGURE: paper Student vs v2 Student correlation (2 x 3)
-# ─────────────────────────────────────────────
-fig, axes = plt.subplots(2, 3, figsize=(FULL_W, 115 * MM), sharex=True, sharey=True,
-                         constrained_layout=True)
-for row, (col, ylab) in enumerate((("student_paper", "Paper Student output"),
-                                   ("student_score", "New Student output"))):
-    for ax, (lab, name, _), pl in zip(axes[row], CLASSES, ("ABC", "DEF")[row]):
-        d = samples[lab]
-        h = ax.hist2d(d.teacher_log, d[col], bins=[edges, edges],
-                      cmap="Blues", norm=LogNorm(vmin=1, vmax=1e3), rasterized=True)
-        ax.plot([0, 3.4], [0, 3.4], color=INK_MUTED, lw=0.8, ls="--")
-        r = np.corrcoef(d.teacher_log, d[col])[0, 1]
-        ax.text(0.04, 0.96, f"{name}\n$r$ = {r:.2f}", transform=ax.transAxes, va="top", fontsize=7.5)
-        if row == 1:
-            ax.set_xlabel(r"Teacher target  $\ln(1 + 100\,\mathrm{MSE})$")
-        panel_label(ax, pl, x=-0.12 if pl not in "AD" else -0.2)
-    axes[row, 0].set_ylabel(ylab)
-fig.colorbar(h[3], ax=axes, shrink=0.85, label="Images per bin")
-save(fig, "fig_correlation_compare")
+# fig_correlation_compare (earlier Student vs Student-L) moved to make_figures_paper_v2.py,
+# which splits the BNB sample by interaction type.
 
 print("\nDone.")

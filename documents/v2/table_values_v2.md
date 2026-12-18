@@ -8,8 +8,10 @@ cleopatra `E2E4RAD/fpga_builds/<design>/build_hw_rel` (post-route reports, csynt
 | | paper | w1.5 | w1 |
 |---|---|---|---|
 | Cosmic | 0.75 | 0.906 | 0.872 |
-| BNB | 0.77 | 0.962 | 0.951 |
+| BNB (all; no longer shown) | 0.77 | 0.962 | 0.951 |
 | νe CC | 0.75 | 0.967 | 0.955 |
+| νμ CC (BNB) | — | 0.960 | 0.949 |
+| νμ NC (BNB) | — | 0.965 | 0.952 |
 
 ## Performance (νe CC held-out 9,452 vs cosmic test 16,358; ± is the binomial error)
 | | AUC | ε@10% | ε@1% | ε@0.1% |
@@ -20,6 +22,15 @@ cleopatra `E2E4RAD/fpga_builds/<design>/build_hw_rel` (post-route reports, csynt
 | w1.5 FPGA | 0.959 | 0.897 | 0.736 | 0.445 |
 | w1 FPGA | 0.962 | 0.903 | 0.730 | 0.433 |
 BNB, w1.5 FPGA: AUC 0.598, ε@10% 0.245, ε@1% 0.097, ε@0.1% 0.028 (Teacher 0.593 / 0.230 / 0.094 / 0.029).
+Since 2026-10-17 the paper shows the BNB set split by truth interaction (`label_bnb_interactions_v2.py` →
+`data/scores_v2_fpga_interaction.csv`; antineutrinos grouped by flavor; the 81 νe CC + 15 νe NC BNB images are not shown).
+Full table rows: last block of `paper_numbers_v2.py`. AUC / ε@10% / ε@1% / ε@0.1% [%]:
+| | νμ CC (12,305) | νμ NC (3,351) |
+|---|---|---|
+| Normalized ADC sum | 0.655 / 25.7 / 4.4 / 0.4 | 0.542 / 15.2 / 2.0 / 0.2 |
+| Teacher | 0.575 / 20.5 / 8.0 / 2.5 | 0.651 / 31.4 / 13.5 / 4.1 |
+| w1 FPGA (S) | 0.589 / 22.6 / 7.7 / 2.2 | 0.667 / 34.8 / 13.5 / 4.1 |
+| w1.5 FPGA (L) | 0.579 / 21.7 / 8.2 / 2.3 | 0.664 / 33.5 / 14.1 / 3.9 |
 
 ## FPGA vs C-sim vs Python (51,013 images)
 | | max abs(FPGA − C-sim) | C-sim − Python mean / max |

@@ -34,3 +34,31 @@ for tag in ("paper", "qdeep_w1p5", "qdeep_w1"):
             kk = np.digitize(d.raw_adc_sum, q_edges[1:-1])
             out += [(d[col].values[kk == i] > thr).mean() for i in range(8)]
         print(f"  charge bins {nm}: nue eff " + " ".join(f"{x:.2f}" for x in e) + " | cosmic acc " + " ".join(f"{x:.3f}" for x in c))
+
+
+# ── performance table (tab:performance): per signal class vs cosmic test ─────────────────
+from sklearn.metrics import roc_auc_score, precision_recall_curve
+di = pd.read_csv("/nevis/riverside/data/sc5303/RAD/E2E4RAD/data/scores_v2_fpga_interaction.csv")
+b1 = di[di.label == 1]
+T = {"nue_cc (held-out)": nue, "bnb (all)": b1,
+     "numu_cc": b1[b1.interaction == "numu_cc"], "numu_nc": b1[b1.interaction == "numu_nc"]}
+COLS = [("raw_adc_sum", "Raw ADC sum"), ("norm_adc_sum", "Normalized ADC sum"),
+        ("teacher_score", "Teacher"), ("student_qdeep_w1", "Student-S, Python"),
+        ("fpga_qdeep_w1", "Student-S, FPGA"), ("student_qdeep_w1p5", "Student-L, Python"),
+        ("fpga_qdeep_w1p5", "Student-L, FPGA")]
+print("\n=== performance table")
+for k, s_df in T.items():
+    n = len(s_df)
+    print(f"\n  {k}: n={n}, random eff-mis-ID AUC = {len(bg) / (len(bg) + n):.3f}")
+    for col, nm in COLS:
+        b, s = bg[col].values, s_df[col].values
+        y = np.r_[np.ones(n), np.zeros(len(b))]
+        auc = roc_auc_score(y, np.r_[s, b])
+        p, r, _ = precision_recall_curve(y, np.r_[s, b])
+        o = np.argsort(r)
+        am = np.trapz((1 - p)[o], r[o])
+        eps = []
+        for a in (0.1, 0.01, 0.001):
+            e = (s > np.quantile(b, 1 - a)).mean()
+            eps.append(f"${100 * e:.1f}\\pm{100 * np.sqrt(e * (1 - e) / n):.1f}$")
+        print(f"          & {nm:18s} & {auc:.3f} & {am:.3f} & " + " & ".join(eps) + r" \\")
