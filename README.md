@@ -342,9 +342,9 @@ Local definitions:
 
 ------------------------------------------------------------------------
 
-## Citation
+## Acknowledgements
 
-To be added with the arXiv posting.
+The preprocessing was largely inspired from the SparsePixels [example](https://github.com/hftsoi/sparse-pixels).
 
 ## Contact
 
